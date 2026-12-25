@@ -2,8 +2,6 @@
 
 为 **Antigravity** 桌面客户端打造的轻量级壁纸与自适应主题插件。**零外部 npm 依赖、零修改客户端安装文件（不动 `app.asar`）**，通过右侧边栏原生 **Wallpaper Studio** 面板即可一站式换壁纸、吸色/自定义主题色、调节透明玻璃感并随时一键还原原生界面。
 
-参考 [`antigravity-usage-monitor`](https://github.com/yuhuan2498281558/antigravity-usage-monitor) 的插件目录与 `SidecarApp` + 轻量 MCP 架构开发。
-
 ---
 
 ## 效果图
@@ -23,13 +21,13 @@
 Windows PowerShell 等价手动命令：
 
 ```powershell
-git clone https://github.com/<your-user>/agy-wallpaper-plugins "$env:USERPROFILE\.gemini\config\plugins\wallpaper-studio"
+git clone https://github.com/LeurDeLis/agy-wallpaper-plugins "$env:USERPROFILE\.gemini\config\plugins\wallpaper-studio"
 ```
 
 macOS / Linux 等价手动命令：
 
 ```bash
-git clone https://github.com/<your-user>/agy-wallpaper-plugins ~/.gemini/config/plugins/wallpaper-studio
+git clone https://github.com/LeurDeLis/agy-wallpaper-plugins ~/.gemini/config/plugins/wallpaper-studio
 ```
 
 克隆完成后：
