@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wallpaper Studio</title>
+<style>
+  :root {
+    --accent: #f5af62;
+    --bg: #14100d;
+    --card: #1d1713;
+    --card-border: rgba(245, 175, 98, 0.24);
+    --text: #f7f1e8;
+    --muted: #b7a999;
+    --danger: #e27d70;
+    --ok: #5bc99a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--color-background-primary, var(--bg));
+    color: var(--color-text-primary, var(--text));
+    font-family: var(--font-sans, "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot {
+    width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  h1 { margin: 0; font-size: 16px; font-weight: 650; }
+  .subtitle { font-size: 11px; color: var(--color-text-secondary, var(--muted)); }
+  .badge {
+    font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--card-border); color: var(--accent);
+    background: rgba(255,255,255,0.03);
+  }
+  .card {
+    background: var(--color-background-secondary, var(--card));
+    border: 1px solid var(--color-border-secondary, var(--card-border));
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 600; color: var(--accent);
+    margin: 0 0 8px 0; display: flex; justify-content: space-between; align-items: center;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+  input[type="text"] {
+    flex: 1; min-width: 180px; height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.28);
+    color: inherit; font-size: 12px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
+    color: inherit; font-size: 12px; transition: all 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); background: rgba(255,255,255,0.12); }
+  button.primary { background: var(--accent); color: #19120b; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.06); }
+  button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; color: var(--accent); font-weight: 600; }
+  button.danger { border-color: rgba(226,125,112,0.5); color: #ffbfb6; }
+  button.danger:hover { background: rgba(226,125,112,0.22); }
+  .dropzone {
+    margin-top: 8px; padding: 14px; border-radius: 10px; text-align: center;
+    border: 1.5px dashed rgba(255,255,255,0.22); cursor: pointer;
+    color: var(--color-text-secondary, var(--muted)); font-size: 12px;
+  }
+  .dropzone.drag { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.04); }
+  .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  input[type="color"] {
+    width: 36px; height: 32px; padding: 0; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; background: transparent; cursor: pointer;
+  }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 50%; padding: 0;
+    border: 2px solid rgba(255,255,255,0.25);
+  }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  .slider-row {
+    display: grid; grid-template-columns: 74px 1fr 44px; gap: 10px; align-items: center;
+    margin: 6px 0;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px;
+  }
+  .wp-item {
+    position: relative; border-radius: 10px; overflow: hidden; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.14); height: 84px; background: #100c09;
+  }
+  .wp-item.active { border: 2px solid var(--accent); box-shadow: 0 0 14px rgba(0,0,0,0.45); }
+  .wp-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .wp-item .lbl {
+    position: absolute; inset: auto 0 0 0; padding: 3px 6px; font-size: 11px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.84)); color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wp-item .del {
+    position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
+    padding: 0; border-radius: 50%; background: rgba(0,0,0,0.72); color: #ffbdb4;
+    border: none; font-size: 12px; line-height: 20px;
+  }
+  .status-bar {
+    font-size: 12px; min-height: 18px; color: var(--color-text-secondary, var(--muted));
+  }
+  .status-bar.ok { color: var(--ok); }
+  .status-bar.err { color: var(--danger); }
+  .preview {
+    height: 118px; border-radius: 10px; overflow: hidden; position: relative;
+    background: #0f0b08; border: 1px solid rgba(255,255,255,0.12);
+    display: flex; align-items: flex-end; justify-content: space-between; padding: 10px;
+  }
+  .preview img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
+  }
+  .preview .scrim {
+    position: absolute; inset: 0; z-index: 1;
+    background: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.72));
+  }
+  .preview .info { position: relative; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="brand">
+      <div class="dot" id="accent-dot"></div>
+      <div>
+        <h1>Wallpaper Studio</h1>
+        <div class="subtitle">Antigravity 聊天壁纸与自适应主题插件</div>
+      </div>
+    </div>
+    <span class="badge" id="mode-badge">连接中...</span>
+  </div>
+
+  <div class="preview" id="preview-box">
+    <img id="preview-img" alt="" style="display:none" />
+    <div class="scrim"></div>
+    <div class="info">
+      <div id="preview-title" style="font-weight:600;">未加载壁纸</div>
+      <div id="preview-sub" class="subtitle"></div>
+    </div>
+    <div class="info row">
+      <button class="primary" id="btn-apply">应用 / 刷新</button>
+      <button class="danger" id="btn-restore">还原原生</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>1. 设置壁纸来源</span></div>
+    <div class="row">
+      <input type="text" id="path-input" placeholder="输入图片路径、Wallpaper Engine 目录或 scene.pkg..." />
+      <button class="primary" id="btn-set-path">应用路径</button>
+    </div>
+    <div class="row">
+      <button id="btn-desktop">读取当前桌面壁纸</button>
+      <select id="desktop-select" style="display:none;height:32px;border-radius:8px;background:rgba(0,0,0,0.28);color:inherit;border:1px solid rgba(255,255,255,0.18);padding:0 8px;"></select>
+      <button id="btn-upload">上传单张图片</button>
+      <input type="file" id="file-input" accept="image/*" style="display:none" />
+    </div>
+    <div class="dropzone" id="dropzone">拖拽单张图片到此处，或点击选择本地图片</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>2. 主体颜色</span>
+      <span id="accent-readout" style="font-family:monospace;">#f5af62</span>
+    </div>
+    <div class="color-row">
+      <button id="btn-auto-accent" class="active">自动吸取壁纸主色</button>
+      <button id="btn-custom-accent">自定义主体颜色</button>
+      <input type="color" id="color-picker" value="#f5af62" />
+      <input type="text" id="hex-input" style="max-width:110px;min-width:90px;font-family:monospace;" value="#f5af62" />
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button class="swatch" data-hex="#f5af62" style="background:#f5af62" title="琥珀金"></button>
+      <button class="swatch" data-hex="#48c698" style="background:#48c698" title="玉翠绿"></button>
+      <button class="swatch" data-hex="#7cc4fa" style="background:#7cc4fa" title="冰川蓝"></button>
+      <button class="swatch" data-hex="#c59bff" style="background:#c59bff" title="暮紫罗"></button>
+      <button class="swatch" data-hex="#f48fb1" style="background:#f48fb1" title="珊瑚粉"></button>
+      <button class="swatch" data-hex="#d8e0eb" style="background:#d8e0eb" title="银月白"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>3. 方案预设与透明度微调</span></div>
+    <div class="row" style="margin-bottom:8px;">
+      <button data-preset="v1">V1 金镜留白</button>
+      <button data-preset="v2">V2 琥珀浮窗</button>
+      <button data-preset="v3">V3 玄茶玉金</button>
+    </div>
+    <div class="slider-row"><span>气泡浓度</span><input type="range" id="s-alpha" min="5" max="95" value="18" /><span id="v-alpha">18%</span></div>
+    <div class="slider-row"><span>壁纸亮度</span><input type="range" id="s-bri" min="70" max="140" value="106" /><span id="v-bri">106%</span></div>
+    <div class="slider-row"><span>背景压暗</span><input type="range" id="s-dim" min="0" max="60" value="0" /><span id="v-dim">0%</span></div>
+    <label class="row" style="margin-top:8px;cursor:pointer;font-size:12px;color:var(--color-text-secondary, var(--muted));">
+      <input type="checkbox" id="chk-show-hud" />
+      <span>在聊天窗顶部显示快捷悬浮条（默认关闭，仅通过本面板修改）</span>
+    </label>
+  </div>
+
+  <div class="card" id="library-card" style="display:none;">
+    <div class="card-title"><span>壁纸库（点击切换）</span></div>
+    <div class="grid" id="library-grid"></div>
+  </div>
+
+  <div class="status-bar" id="status-bar">就绪</div>
+</div>
+
+<script>
+(() => {
+  const BOOT = __BRIDGE_BOOT_JSON__;
+  const isSidecarMode = Boolean(BOOT && BOOT.mode === 'sidecar');
+  const isHttpBridge = isSidecarMode || Boolean(BOOT && BOOT.url && BOOT.token);
+  const apiBase = isSidecarMode ? '' : ((BOOT && BOOT.url) || '');
+  const apiToken = (BOOT && BOOT.token) || new URLSearchParams(window.location.search).get('token') || '';
+  const wallpaperImgUrl = (id, v = '') =>
+    isSidecarMode
+      ? `/api/wallpaper?id=${encodeURIComponent(id)}${v ? `&v=${encodeURIComponent(v)}` : ''}`
+      : `${apiBase}/api/wallpaper?id=${encodeURIComponent(id)}&t=${encodeURIComponent(apiToken)}${v ? `&v=${encodeURIComponent(v)}` : ''}`;
+  const $ = (id) => document.getElementById(id);
+  const statusBar = $('status-bar');
+  const setStatus = (msg, kind = '') => {
+    statusBar.textContent = msg;
+    statusBar.className = 'status-bar' + (kind ? ' ' + kind : '');
+  };
+
+  // Minimal SEP-1865 MCP App postMessage RPC client when hosted inside Antigravity iframe
+  let nextRpcId = 1;
+  const pendingRpc = new Map();
+  const isInIframe = window.parent && window.parent !== window;
+
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id && pendingRpc.has(msg.id)) {
+      const { resolve, reject } = pendingRpc.get(msg.id);
+      pendingRpc.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+      else resolve(msg.result);
+    } else if (msg.method === 'ui/notifications/tool-result' && msg.params?.structuredContent) {
+      renderState(msg.params.structuredContent);
+    } else if (msg.method === 'ui/notifications/host-context-changed' && msg.params?.styles?.variables) {
+      for (const [k, v] of Object.entries(msg.params.styles.variables)) {
+        document.documentElement.style.setProperty(k, v);
+      }
+    }
+  });
+
+  function rpcCall(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = nextRpcId++;
+      pendingRpc.set(id, { resolve, reject });
+      window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
+      setTimeout(() => {
+        if (pendingRpc.has(id)) {
+          pendingRpc.delete(id);
+          reject(new Error(`RPC timeout: ${method}`));
+        }
+      }, 20000);
+    });
+  }
+
+  async function mcpTool(name, args = {}) {
+    const res = await rpcCall('tools/call', { name, arguments: args });
+    if (res?.isError) {
+      const txt = res?.content?.[0]?.text || '操作失败';
+      throw new Error(txt);
+    }
+    return res?.structuredContent || res;
+  }
+
+  async function httpApi(path, method = 'GET', body = null) {
+    const headers = {};
+    if (apiToken) {
+      headers['X-Agy-Wallpaper-Token'] = apiToken;
+      headers['X-Sidecar-Token'] = apiToken;
+    }
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    const resp = await fetch(`${apiBase}${path}`, {
+      method, headers, body: body !== null ? JSON.stringify(body) : undefined,
+    });
+    const data = await resp.json().catch(() => ({ ok: false, error: `HTTP ${resp.status}` }));
+    if (!resp.ok || data.ok === false) throw new Error(data.error || `HTTP ${resp.status}`);
+    return data;
+  }
+
+  let currentState = null;
+
+  function renderState(raw) {
+    const st = raw?.state || raw;
+    if (!st || !st.config) return;
+    currentState = st;
+    const cfg = st.config;
+    const pal = st.effectivePalette || cfg.palette || {};
+    const accentHex = pal.accentHex || cfg.customAccentHex || '#f5af62';
+
+    document.documentElement.style.setProperty('--accent', accentHex);
+    $('accent-readout').textContent = `${cfg.accentMode === 'custom' ? '自定义' : '自动'} · ${accentHex}`;
+    $('color-picker').value = /^#[0-9a-f]{6}$/i.test(accentHex) ? accentHex : '#f5af62';
+    if (document.activeElement !== $('hex-input')) $('hex-input').value = accentHex;
+    $('btn-auto-accent').classList.toggle('active', cfg.accentMode !== 'custom');
+    $('btn-custom-accent').classList.toggle('active', cfg.accentMode === 'custom');
+    document.querySelectorAll('.swatch').forEach(b => {
+      b.classList.toggle('active', cfg.accentMode === 'custom' && b.dataset.hex.toLowerCase() === accentHex.toLowerCase());
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.dataset.preset === cfg.preset));
+    $('s-alpha').value = cfg.alpha; $('v-alpha').textContent = `${cfg.alpha}%`;
+    $('s-bri').value = cfg.brightness; $('v-bri').textContent = `${cfg.brightness}%`;
+    $('s-dim').value = cfg.dim; $('v-dim').textContent = `${cfg.dim}%`;
+    if ($('chk-show-hud')) $('chk-show-hud').checked = Boolean(cfg.showHud);
+
+    const src = cfg.wallpaperSource || {};
+    $('preview-title').textContent = src.label || cfg.wallpaper || '当前壁纸';
+    $('preview-sub').textContent = `方案 ${String(cfg.preset || 'v2').toUpperCase()} · 浓度 ${cfg.alpha}% · ${src.type || 'builtin'}`;
+
+    if (isHttpBridge && cfg.wallpaper) {
+      const img = $('preview-img');
+      img.src = wallpaperImgUrl(cfg.wallpaper, cfg.updatedAt || Date.now());
+      img.style.display = 'block';
+    }
+
+    if (isHttpBridge && Array.isArray(st.library) && st.library.length > 0) {
+      $('library-card').style.display = 'block';
+      const grid = $('library-grid');
+      grid.innerHTML = '';
+      for (const item of st.library) {
+        const div = document.createElement('div');
+        div.className = 'wp-item' + (item.id === cfg.wallpaper ? ' active' : '');
+        const imgUrl = wallpaperImgUrl(item.id);
+        div.innerHTML = `<img src="${imgUrl}" /><div class="lbl"></div>`;
+        div.querySelector('.lbl').textContent = item.name || item.id;
+        if (!item.builtin) {
+          const del = document.createElement('button');
+          del.className = 'del';
+          del.textContent = '×';
+          del.onclick = async (e) => {
+            e.stopPropagation();
+            const r = await httpApi('/api/delete', 'POST', { id: item.id });
+            renderState(r);
+            setStatus('已删除壁纸', 'ok');
+          };
+          div.appendChild(del);
+        }
+        div.onclick = async () => {
+          setStatus(`正在切换 ${item.name || item.id}...`);
+          const r = await httpApi('/api/select', 'POST', { id: item.id });
+          renderState(r);
+          setStatus(`已切换为 ${item.name || item.id}`, 'ok');
+        };
+        grid.appendChild(div);
+      }
+    }
+
+    if (st.desktop?.candidates?.length > 1) {
+      const sel = $('desktop-select');
+      sel.innerHTML = '';
+      for (const c of st.desktop.candidates) {
+        const opt = document.createElement('option');
+        opt.value = c.monitor;
+        opt.textContent = c.label;
+        sel.appendChild(opt);
+      }
+      sel.style.display = 'inline-block';
+    }
+  }
+
+  async function callAction(kind, payload = {}) {
+    try {
+      if (isHttpBridge) {
+        const map = {
+          state: ['/api/state', 'GET'],
+          setPath: ['/api/set-path', 'POST'],
+          useDesktop: ['/api/use-desktop', 'POST'],
+          upload: ['/api/upload', 'POST'],
+          accent: ['/api/accent', 'POST'],
+          update: ['/api/update', 'POST'],
+          apply: ['/api/apply', 'POST'],
+          restore: ['/api/restore', 'POST'],
+        };
+        const [p, m] = map[kind];
+        const res = await httpApi(p, m, m === 'GET' ? null : payload);
+        renderState(res);
+        return res;
+      } else {
+        const map = {
+          state: ['wallpaper_get_state', {}],
+          setPath: ['wallpaper_set_path', payload],
+          useDesktop: ['wallpaper_use_desktop', payload],
+          upload: ['wallpaper_upload_image', payload],
+          accent: ['wallpaper_set_accent', { color: payload.color }],
+          update: ['wallpaper_apply_or_restore', { action: 'apply', ...payload }],
+          apply: ['wallpaper_apply_or_restore', { action: 'apply' }],
+          restore: ['wallpaper_apply_or_restore', { action: 'restore' }],
+        };
+        const [t, a] = map[kind];
+        const res = await mcpTool(t, a);
+        renderState(res);
+        return res;
+      }
+    } catch (err) {
+      setStatus(String(err.message || err), 'err');
+      throw err;
+    }
+  }
+
+  // Bind controls
+  $('btn-apply').onclick = () => callAction('apply').then(() => setStatus('已应用并刷新所有窗口', 'ok'));
+  $('btn-restore').onclick = () => callAction('restore').then(() => setStatus('已还原 Antigravity 原生界面', 'ok'));
+  $('btn-set-path').onclick = () => {
+    const p = $('path-input').value.trim();
+    if (!p) return setStatus('请输入壁纸路径或 Wallpaper Engine 目录', 'err');
+    setStatus('正在解析并应用路径...');
+    callAction('setPath', { path: p }).then(() => setStatus('已应用壁纸路径并同步主题色', 'ok'));
+  };
+  $('path-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-set-path').click(); });
+  $('btn-desktop').onclick = () => {
+    setStatus('正在探测当前桌面壁纸...');
+    const monitor = $('desktop-select').style.display !== 'none' ? $('desktop-select').value : '';
+    callAction('useDesktop', { monitor }).then((r) => {
+      setStatus(`已切换为桌面壁纸: ${r?.chosenDesktop?.label || '成功'}`, 'ok');
+    });
+  };
+
+  const handleFile = (file) => {
+    if (!file) return;
+    setStatus(`正在上传 ${file.name}...`);
+    const reader = new FileReader();
+    reader.onload = () => {
+      callAction('upload', { filename: file.name, dataUrl: String(reader.result || '') })
+        .then(() => setStatus(`已上传并应用 ${file.name}`, 'ok'));
+    };
+    reader.readAsDataURL(file);
+  };
+  $('btn-upload').onclick = () => $('file-input').click();
+  $('dropzone').onclick = () => $('file-input').click();
+  $('file-input').onchange = (e) => { handleFile(e.target.files?.[0]); e.target.value = ''; };
+  $('dropzone').ondragover = (e) => { e.preventDefault(); $('dropzone').classList.add('drag'); };
+  $('dropzone').ondragleave = () => $('dropzone').classList.remove('drag');
+  $('dropzone').ondrop = (e) => { e.preventDefault(); $('dropzone').classList.remove('drag'); handleFile(e.dataTransfer?.files?.[0]); };
+
+  $('btn-auto-accent').onclick = () => callAction('accent', { color: 'auto', mode: 'auto' }).then(() => setStatus('已恢复自动吸取壁纸主色', 'ok'));
+  const applyHex = (hex) => callAction('accent', { color: hex }).then(() => setStatus(`已设置自定义主体色 ${hex}`, 'ok'));
+  $('btn-custom-accent').onclick = () => applyHex($('hex-input').value.trim());
+  $('color-picker').oninput = () => { $('hex-input').value = $('color-picker').value; };
+  $('color-picker').onchange = () => applyHex($('color-picker').value);
+  $('hex-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyHex($('hex-input').value.trim()); });
+  document.querySelectorAll('.swatch').forEach(b => b.onclick = () => applyHex(b.dataset.hex));
+
+  document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+    callAction('update', { preset: b.dataset.preset }).then(() => setStatus(`已切换预设 ${b.dataset.preset.toUpperCase()}`, 'ok'));
+  });
+  let sliderTimer = null;
+  const pushSliders = () => {
+    $('v-alpha').textContent = `${$('s-alpha').value}%`;
+    $('v-bri').textContent = `${$('s-bri').value}%`;
+    $('v-dim').textContent = `${$('s-dim').value}%`;
+    clearTimeout(sliderTimer);
+    sliderTimer = setTimeout(() => {
+      callAction('update', {
+        alpha: Number($('s-alpha').value),
+        brightness: Number($('s-bri').value),
+        dim: Number($('s-dim').value),
+      }).then(() => setStatus('参数已同步', 'ok'));
+    }, 220);
+  };
+  $('s-alpha').oninput = pushSliders;
+  $('s-bri').oninput = pushSliders;
+  $('s-dim').oninput = pushSliders;
+  $('chk-show-hud').onchange = (e) => {
+    callAction('update', { showHud: Boolean(e.target.checked) })
+      .then(() => setStatus(e.target.checked ? '已显示聊天窗快捷悬浮条' : '已隐藏聊天窗快捷悬浮条', 'ok'));
+  };
+
+  // Boot
+  (async () => {
+    if (isHttpBridge) {
+      $('mode-badge').textContent = isSidecarMode ? '插件面板已就绪' : '本地桥接已连接';
+      await callAction('state');
+    } else if (isInIframe) {
+      try {
+        const init = await rpcCall('ui/initialize', {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'wallpaper-studio', version: '1.0.0' },
+          appCapabilities: {},
+        });
+        window.parent.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} }, '*');
+        if (init?.hostContext?.styles?.variables) {
+          for (const [k, v] of Object.entries(init.hostContext.styles.variables)) {
+            document.documentElement.style.setProperty(k, v);
+          }
+        }
+        $('mode-badge').textContent = 'MCP App 面板';
+        await callAction('state');
+      } catch (err) {
+        $('mode-badge').textContent = '等待宿主连接';
+        setStatus(String(err.message || err), 'err');
+      }
+    } else {
+      $('mode-badge').textContent = '离线预览';
+      setStatus('请通过 Wallpaper Studio 插件面板或本地 bridge URL 打开', 'err');
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "wallpaper-studio",
+  "displayName": "Wallpaper Studio",
+  "version": "1.0.0",
+  "description": "Set Antigravity chat wallpaper from local image paths, Wallpaper Engine folders/scene.pkg, active desktop wallpaper, or single-image upload, with automatic accent extraction and custom theme color support.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "读取我当前的桌面壁纸并设为 Antigravity 聊天壁纸",
+    "打开壁纸主题控制面板 Wallpaper Studio",
+    "自定义壁纸主题主体颜色为 #7cc4fa 并应用 V2 方案"
+  ]
+}

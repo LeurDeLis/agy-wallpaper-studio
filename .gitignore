@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+node_modules/
+archive/
+bridge-state.json
+config.json
+.DS_Store
+Thumbs.db
