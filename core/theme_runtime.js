@@ -669,33 +669,56 @@
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.62) !important;
     }
 
-    /* Scheme 1 Toggle (body.agy-wp-read-card): AI Reply Frosted Card + High-Contrast Code/File-Link Pills + Crisp Text Shadow */
-    body.agy-wp-read-card [data-testid="planner-response-text"],
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) {
+    /* Scheme 1 Toggle (body.agy-wp-read-card): Single Unified Frosted Card per AI Turn (zero nested sub-boxes) + High-Contrast Code/File-Link Pills */
+    body.agy-wp-read-card [data-testid="agent-response"] {
       background: linear-gradient(
         180deg,
-        rgba(var(--agy-ai-rgb), calc(var(--agy-wp-ai-a, 0.18) + 0.14)) 0%,
-        rgba(var(--agy-base-rgb), calc(var(--agy-wp-ai-a2, 0.23) + 0.20)) 100%
+        rgba(var(--agy-ai-rgb), calc(var(--agy-wp-ai-a, 0.18) + 0.24)) 0%,
+        rgba(var(--agy-base-rgb), calc(var(--agy-wp-ai-a2, 0.23) + 0.30)) 100%
       ) !important;
-      backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
-      -webkit-backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
+      backdrop-filter: blur(calc(var(--agy-wp-ai-blur, 9px) + 5px)) saturate(128%) !important;
+      -webkit-backdrop-filter: blur(calc(var(--agy-wp-ai-blur, 9px) + 5px)) saturate(128%) !important;
       border: 1px solid rgba(var(--agy-accent-rgb), var(--agy-wp-ai-border-a, 0.36)) !important;
       border-radius: 14px !important;
-      padding: 13px 17px !important;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.16) !important;
+      padding: 14px 18px !important;
+      margin: 4px 0 6px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.16) !important;
       color: #f8f5fc !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.94), 0 0 8px rgba(0, 0, 0, 0.64) !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.56) !important;
     }
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h1,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h2,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h3,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h4,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) strong,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) b,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) p,
-    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) li,
-    body.agy-wp-read-card [data-testid="planner-response-text"] p,
-    body.agy-wp-read-card [data-testid="planner-response-text"] li {
+    /* Strip all nested boxes inside the unified AI card so intermediate replies & worked-for rows stay clean and flat */
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="planner-response-text"],
+    body.agy-wp-read-card [data-testid="agent-response"] div.text-base.leading-relaxed.select-text,
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="worked-for-collapsible"],
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="tool-group-collapsible"],
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="step-plan"],
+    body.agy-wp-read-card [data-testid="agent-response"] .relative:has(> [data-testid="tool-group-collapsible"]) {
+      background: transparent !important;
+      background-color: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+    }
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="worked-for-collapsible"],
+    body.agy-wp-read-card [data-testid="agent-response"] [data-testid="tool-group-collapsible"] {
+      padding-top: 2px !important;
+      padding-bottom: 2px !important;
+      margin: 2px 0 !important;
+      color: rgba(244, 234, 226, 0.72) !important;
+      font-size: 0.92em;
+    }
+    body.agy-wp-read-card [data-testid="agent-response"] h1,
+    body.agy-wp-read-card [data-testid="agent-response"] h2,
+    body.agy-wp-read-card [data-testid="agent-response"] h3,
+    body.agy-wp-read-card [data-testid="agent-response"] h4,
+    body.agy-wp-read-card [data-testid="agent-response"] strong,
+    body.agy-wp-read-card [data-testid="agent-response"] b,
+    body.agy-wp-read-card [data-testid="agent-response"] p,
+    body.agy-wp-read-card [data-testid="agent-response"] li {
       color: #f8f5fc !important;
     }
     body.agy-wp-read-card [data-testid="conversation-view"] :not(pre) > code,
@@ -732,9 +755,8 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
     }
 
-    /* Tool / Worked-for Collapsible Bars & Step Checklist Cards */
-    [data-testid="step-plan"],
-    [data-testid="agent-response"] .relative:has(> [data-testid="tool-group-collapsible"]) {
+    /* Tool / Worked-for Collapsible Bars & Step Checklist Cards (only subtle pill when unified card is OFF) */
+    body:not(.agy-wp-read-card) [data-testid="step-plan"] {
       background: rgba(var(--agy-ai-rgb), var(--agy-wp-ai-a, 0.18)) !important;
       backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
       -webkit-backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
@@ -744,11 +766,8 @@
       box-shadow: 0 4px 12px rgba(6, 3, 1, 0.14) !important;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 8px rgba(0, 0, 0, 0.68) !important;
     }
-    [data-testid="agent-response"] .relative:has(> [data-testid="tool-group-collapsible"]) * {
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 6px rgba(0, 0, 0, 0.64);
-    }
-    [data-testid="worked-for-collapsible"],
-    [data-testid="tool-group-collapsible"] {
+    body:not(.agy-wp-read-card) [data-testid="worked-for-collapsible"],
+    body:not(.agy-wp-read-card) [data-testid="tool-group-collapsible"] {
       background: rgba(var(--agy-base-rgb), var(--agy-wp-tool-a, 0.34)) !important;
       backdrop-filter: blur(6px) !important;
       -webkit-backdrop-filter: blur(6px) !important;
