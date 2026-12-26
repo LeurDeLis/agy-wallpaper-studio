@@ -111,6 +111,7 @@ export function normalizePalette(raw, fallbackSource = 'auto') {
     baseDarkRgb: `${baseTuple[0]}, ${baseTuple[1]}, ${baseTuple[2]}`,
     userRgb: `${userTuple[0]}, ${userTuple[1]}, ${userTuple[2]}`,
     recommendedDim: Number(raw.recommendedDim) || 0,
+    paletteVersion: Number(raw.paletteVersion) || 1,
     source: raw.source || fallbackSource,
   };
 }
@@ -177,6 +178,51 @@ function runPythonAnalyze(pythonBin, imagePath) {
       }
     );
   });
+}
+
+function runPythonVideoPoster(pythonBin, videoPath, posterOutPath) {
+  return new Promise((resolve, reject) => {
+    const script = [
+      'import cv2, json, sys',
+      `cap = cv2.VideoCapture(${JSON.stringify(videoPath)})`,
+      'ok, frame = False, None',
+      'total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)',
+      'if total > 15: cap.set(cv2.CAP_PROP_POS_FRAMES, min(total // 4, 60))',
+      'ok, frame = cap.read()',
+      'if not ok: cap.set(cv2.CAP_PROP_POS_FRAMES, 0); ok, frame = cap.read()',
+      'cap.release()',
+      'if not ok or frame is None: sys.exit(2)',
+      'h, w = frame.shape[:2]',
+      'if w > 960: s = 960.0 / w; frame = cv2.resize(frame, (960, max(1, int(h * s))))',
+      `cv2.imwrite(${JSON.stringify(posterOutPath)}, frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])`,
+      'print(json.dumps({"ok": True, "w": w, "h": h}))',
+    ].join('\n');
+    execFile(
+      pythonBin,
+      ['-c', script],
+      { timeout: 12_000, windowsHide: true, maxBuffer: 1024 * 1024 },
+      (err, stdout) => {
+        if (err) return reject(err);
+        try {
+          resolve(JSON.parse(String(stdout || '').trim()));
+        } catch (e) {
+          reject(e);
+        }
+      }
+    );
+  });
+}
+
+export async function extractVideoPosterImage(videoPath, posterOutPath) {
+  if (!videoPath || !existsSync(videoPath)) return null;
+  for (const bin of getPythonCandidates()) {
+    try {
+      return await runPythonVideoPoster(bin, videoPath, posterOutPath);
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
 }
 
 export async function analyzeWallpaperImage(imagePath) {

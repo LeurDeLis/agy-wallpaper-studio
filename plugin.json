@@ -1,8 +1,10 @@
 {
   "name": "wallpaper-studio",
   "displayName": "Wallpaper Studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Set Antigravity chat wallpaper from local image paths, Wallpaper Engine folders/scene.pkg, active desktop wallpaper, or single-image upload, with automatic accent extraction and custom theme color support.",
+  "homepage": "https://github.com/LeurDeLis/agy-wallpaper-studio",
+  "repository": "https://github.com/LeurDeLis/agy-wallpaper-studio",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "读取我当前的桌面壁纸并设为 Antigravity 聊天壁纸",

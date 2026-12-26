@@ -46,12 +46,12 @@
       short: 'V3',
       defaultAlpha: 86,
       imgTransform: 'translateX(15%) scale(1.06)',
-      overlay: 'linear-gradient(90deg, rgba(11, 6, 3, 0.78) 0%, rgba(14, 8, 5, 0.64) 56%, rgba(14, 8, 4, 0.22) 84%, rgba(12, 7, 4, 0.34) 100%)',
-      radial: 'radial-gradient(ellipse 46% 52% at 68% 45%, rgba(0, 0, 0, 0) 0%, rgba(12, 7, 4, 0.22) 72%, rgba(10, 5, 3, 0.44) 100%)',
+      overlay: 'linear-gradient(90deg, rgba(var(--agy-base-rgb), 0.78) 0%, rgba(var(--agy-base-rgb), 0.64) 56%, rgba(var(--agy-base-rgb), 0.22) 84%, rgba(var(--agy-base-rgb), 0.34) 100%)',
+      radial: 'radial-gradient(ellipse 46% 52% at 68% 45%, rgba(0, 0, 0, 0) 0%, rgba(var(--agy-base-rgb), 0.22) 72%, rgba(var(--agy-base-rgb), 0.44) 100%)',
       aiBorderAlpha: 0.38,
-      overrideAccentRgb: '72, 198, 152',
-      overrideUserRgb: '78, 30, 24',
-      overrideAiRgb: '14, 9, 6',
+      overrideAccentRgb: null,
+      overrideUserRgb: null,
+      overrideAiRgb: null,
     },
   };
 
@@ -62,14 +62,27 @@
   const state = {
     preset: (EXT_CONFIG && EXT_CONFIG.preset) || (savedLocal && savedLocal.preset) || 'v2',
     alpha: typeof (EXT_CONFIG && EXT_CONFIG.alpha) === 'number' ? EXT_CONFIG.alpha : (savedLocal && typeof savedLocal.alpha === 'number' ? savedLocal.alpha : 18),
+    wallpaperBlur: typeof (EXT_CONFIG && EXT_CONFIG.wallpaperBlur) === 'number' ? EXT_CONFIG.wallpaperBlur : (savedLocal && typeof savedLocal.wallpaperBlur === 'number' ? savedLocal.wallpaperBlur : 0),
     dim: typeof (EXT_CONFIG && EXT_CONFIG.dim) === 'number' ? EXT_CONFIG.dim : (savedLocal && typeof savedLocal.dim === 'number' ? savedLocal.dim : 0),
-    brightness: typeof (EXT_CONFIG && EXT_CONFIG.brightness) === 'number' ? EXT_CONFIG.brightness : (savedLocal && typeof savedLocal.brightness === 'number' ? savedLocal.brightness : 106),
+    brightness: typeof (EXT_CONFIG && EXT_CONFIG.brightness) === 'number' ? EXT_CONFIG.brightness : (savedLocal && typeof savedLocal.brightness === 'number' ? savedLocal.brightness : 100),
     adaptiveTint: typeof (EXT_CONFIG && EXT_CONFIG.adaptiveTint) === 'boolean' ? EXT_CONFIG.adaptiveTint : true,
+    readabilityCard: Boolean(EXT_CONFIG && EXT_CONFIG.readabilityCard),
+    adaptiveHighlightMask: Boolean(EXT_CONFIG && EXT_CONFIG.adaptiveHighlightMask),
     accentMode: (EXT_CONFIG && EXT_CONFIG.accentMode === 'custom') ? 'custom' : 'auto',
     customAccentHex: (EXT_CONFIG && EXT_CONFIG.customAccentHex) || '#f5af62',
     showHud: typeof (EXT_CONFIG && EXT_CONFIG.showHud) === 'boolean' ? EXT_CONFIG.showHud : false,
     collapsed: typeof (EXT_CONFIG && EXT_CONFIG.hudCollapsed) === 'boolean' ? EXT_CONFIG.hudCollapsed : !!(savedLocal && savedLocal.collapsed),
     wallpaperId: (EXT_CONFIG && EXT_CONFIG.wallpaper) || 'empress-of-grace.jpg',
+    posterUrl: (EXT_CONFIG && EXT_CONFIG.posterUrl) || DEFAULT_WP_URL,
+    mediaType: (EXT_CONFIG && ['video', 'web'].includes(EXT_CONFIG.mediaType)) ? EXT_CONFIG.mediaType : 'image',
+    motionEnabled: typeof (EXT_CONFIG && EXT_CONFIG.motionEnabled) === 'boolean' ? EXT_CONFIG.motionEnabled : true,
+    videoPaused: Boolean(EXT_CONFIG && EXT_CONFIG.videoPaused),
+    videoPlaybackRate: typeof (EXT_CONFIG && EXT_CONFIG.videoPlaybackRate) === 'number' ? EXT_CONFIG.videoPlaybackRate : 1,
+    pauseOnBlur: typeof (EXT_CONFIG && EXT_CONFIG.pauseOnBlur) === 'boolean' ? EXT_CONFIG.pauseOnBlur : true,
+    motionEcoBlur: typeof (EXT_CONFIG && EXT_CONFIG.motionEcoBlur) === 'boolean' ? EXT_CONFIG.motionEcoBlur : true,
+    ambientEffect: (EXT_CONFIG && ['none', 'breathe', 'particles', 'petals', 'aurora'].includes(EXT_CONFIG.ambientEffect)) ? EXT_CONFIG.ambientEffect : 'none',
+    ambientIntensity: typeof (EXT_CONFIG && EXT_CONFIG.ambientIntensity) === 'number' ? EXT_CONFIG.ambientIntensity : 55,
+    ambientFps: (EXT_CONFIG && [24, 30, 60].includes(Number(EXT_CONFIG.ambientFps))) ? Number(EXT_CONFIG.ambientFps) : 30,
     palette: EXT_PALETTE || { accentRgb: '243, 180, 118', baseDarkRgb: '18, 10, 6', userRgb: '78, 46, 24' },
     library: (EXT_BRIDGE && Array.isArray(EXT_BRIDGE.library)) ? EXT_BRIDGE.library : [],
     customGallery: [],
@@ -272,7 +285,9 @@
   const style = document.createElement('style');
   style.id = 'agy-wp-style';
   style.textContent = `
-    /* Dynamic plugin variables live ONLY on :root so document.documentElement.style overrides them everywhere */
+    /* Dynamic plugin variables live ONLY on :root so document.documentElement.style overrides them everywhere.
+       IMPORTANT: Never override Antigravity global tokens (--background, --card, --popover, --primary, etc.)
+       on :root / html / body, because sidecar_sdk forwards host tokens into other plugins' iframes! */
     :root {
       --agy-accent-rgb: 243, 180, 118;
       --agy-base-rgb: 18, 10, 6;
@@ -291,30 +306,23 @@
       --agy-wp-ai-blur: 9px;
       --agy-wp-ai-border-a: 0.36;
       --agy-wp-dim: 0;
-      --agy-wp-bri: 1.06;
-      --agy-wp-sat: 1.10;
-      --agy-wp-con: 1.04;
+      --agy-wp-bg-blur: 0px;
+      --agy-wp-bri: 1.00;
+      --agy-wp-sat: 1.08;
+      --agy-wp-con: 1.03;
       --agy-wp-img-transform: translateX(0%) scale(1.02);
     }
 
-    :root,
-    html,
-    body,
-    body[data-agy-theme],
-    body.theme-standalone,
-    body.dark,
-    body.dark-theme,
-    body.theme-dark {
-      /* Real Antigravity Tokens (all driven dynamically by --agy-*-rgb) */
+    /* Scope Antigravity theme token overrides strictly to the chat interface & left sidebar */
+    div[role="navigation"].bg-sidebar,
+    [data-testid="conversation-view"],
+    [data-agy-wp-titlebar="1"],
+    [data-agy-wp-winctrl="1"],
+    [id="antigravity.agentSidePanelInputBox"] {
       --shell-canvas: transparent !important;
       --shell-canvas-background: transparent !important;
       --shell: rgba(var(--agy-base-rgb), 0.36) !important;
-      --background: rgb(var(--agy-base-rgb)) !important;
       --color-background: transparent !important;
-      --background-elevated: rgba(var(--agy-base-rgb), 0.90) !important;
-      --background-muted: rgba(var(--agy-base-rgb), 0.62) !important;
-
-      /* Keep --sidebar & --color-sidebar transparent for inner items so nav children don't stack gray boxes */
       --sidebar: transparent !important;
       --color-sidebar: transparent !important;
       --sidebar-foreground: rgba(244, 240, 248, 0.88) !important;
@@ -349,8 +357,6 @@
       --card: rgba(var(--agy-base-rgb), 0.46) !important;
       --card-border: rgba(var(--agy-accent-rgb), 0.30) !important;
       --card-foreground: #f8f5fc !important;
-      --popover: rgba(var(--agy-base-rgb), 0.94) !important;
-      --popover-foreground: #f8f5fc !important;
       --muted: rgba(var(--agy-accent-rgb), 0.13) !important;
       --muted-foreground: rgba(226, 220, 236, 0.82) !important;
       --accent: rgba(var(--agy-accent-rgb), 0.20) !important;
@@ -364,12 +370,6 @@
       --code-bg: rgba(var(--agy-base-rgb), 0.62) !important;
       --scrollbar-thumb: rgba(var(--agy-accent-rgb), 0.32) !important;
       --scrollbar-thumb-hover: rgba(var(--agy-accent-rgb), 0.58) !important;
-    }
-
-    html, body {
-      background: rgb(var(--agy-base-rgb)) !important;
-      background-color: rgb(var(--agy-base-rgb)) !important;
-      color: #f8f5fc !important;
     }
 
     #root {
@@ -388,16 +388,51 @@
       overflow: hidden;
       background: rgb(var(--agy-base-rgb));
     }
-    #agy-wp-root .agy-wp-img {
+    #agy-wp-root .agy-wp-img,
+    #agy-wp-root .agy-wp-video,
+    #agy-wp-root .agy-wp-web {
       position: absolute;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+      object-position: center center;
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
       transform: var(--agy-wp-img-transform, translateX(0%) scale(1.02));
-      filter: saturate(var(--agy-wp-sat, 1.10)) contrast(var(--agy-wp-con, 1.04)) brightness(var(--agy-wp-bri, 1.06));
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+      filter: blur(var(--agy-wp-bg-blur, 0px)) saturate(var(--agy-wp-sat, 1.08)) contrast(var(--agy-wp-con, 1.03)) brightness(var(--agy-wp-bri, 1.00));
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
       will-change: transform;
+    }
+    #agy-wp-root .agy-wp-video,
+    #agy-wp-root .agy-wp-web { display: none; pointer-events: none; }
+    #agy-wp-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: none;
+    }
+    #agy-wp-adaptive-mask {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: none;
+    }
+    body.agy-wp-adaptive-mask #agy-wp-adaptive-mask { display: block; }
+    /* Eco-motion mode caps blur radii slightly while live video/ambient animation plays to keep GPU cool */
+    body.agy-wp-eco-motion {
+      --agy-wp-user-blur: 4px;
+      --agy-wp-ai-blur: 5px;
+    }
+    body.agy-wp-eco-motion div[role="navigation"].bg-sidebar {
+      backdrop-filter: blur(10px) saturate(118%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(118%) !important;
     }
     #agy-wp-root .agy-wp-overlay {
       position: absolute;
@@ -416,25 +451,36 @@
       transition: background 0.12s ease;
     }
 
-    /* Clear all structural & opaque containers (NEVER dim z-20 hoisted slot wrapper!) */
+    /* Clear chat structural shells ONLY (never touch sidecar panel, bottom terminal, or Plugins/Automations pages!) */
     .agy-shell,
     .agy-inset-shell,
-    .agy-sheet,
-    [data-main-content-body],
-    [data-main-content-body] > div,
-    .browser-hole-opaque:not([data-has-browser-hole="true"]),
+    .agy-sheet:has([data-testid="conversation-view"]),
+    .agy-sheet:has(.agy-home),
+    [data-main-content-body]:has([data-testid="conversation-view"]),
+    [data-main-content-body]:has([data-testid="conversation-view"]) > div:not([data-testid="bottom-terminal-panel"]),
+    [data-main-content-body]:has(.agy-home),
+    [data-main-content-body]:has(.agy-home) > div:not([data-testid="bottom-terminal-panel"]),
+    .browser-hole-opaque:not([data-has-browser-hole="true"]):has([data-testid="conversation-view"]),
+    .browser-hole-opaque:not([data-has-browser-hole="true"]):has(.agy-home),
     [data-testid="sidebar-split"],
     [data-testid="aux-pane-split"],
     [data-testid="overview-panel-host"],
     [data-testid="conversation-view"],
     [data-testid="autoscroll-viewport"],
-    [data-testid="sidecar-iframe-slot"],
-    div:has(> [data-testid="sidecar-iframe-slot"]),
     [data-agy-wp-clear="1"],
-    main:not([role="dialog"] *) {
+    [data-testid="conversation-view"] main {
       background: transparent !important;
       background-color: transparent !important;
       background-image: none !important;
+    }
+
+    /* Keep Bottom Terminal Panel high-opacity dark so shell logs stay crisp and readable */
+    [data-testid="bottom-terminal-panel"] {
+      background: rgba(var(--agy-base-rgb), 0.95) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.95) !important;
+      backdrop-filter: blur(20px) saturate(120%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+      border-top: 1px solid rgba(var(--agy-accent-rgb), 0.24) !important;
     }
 
     /* Remove dark linear-gradient scroll fade bar sitting right above bottom composer */
@@ -444,59 +490,48 @@
       background-image: none !important;
     }
 
-    /* Keep Settings & Modal Dialogs high-opacity warm espresso glass so underlying chat never bleeds through */
+    /* Keep Settings & Modal Dialogs crisp native-opaque dark surfaces (never bleed chat text through) */
     [data-testid="modal-backdrop"] {
-      background: rgba(8, 4, 2, 0.62) !important;
+      background: rgba(8, 8, 12, 0.62) !important;
       backdrop-filter: blur(8px) !important;
       -webkit-backdrop-filter: blur(8px) !important;
     }
     [role="dialog"],
     [role="alertdialog"] {
-      --background: rgb(var(--agy-base-rgb)) !important;
-      --color-background: rgba(var(--agy-base-rgb), 0.94) !important;
-      --sidebar: rgb(var(--agy-base-rgb)) !important;
-      --color-sidebar: rgba(var(--agy-base-rgb), 0.96) !important;
-      --card: rgba(var(--agy-user-rgb), 0.42) !important;
-      --card-border: rgba(var(--agy-accent-rgb), 0.28) !important;
-      --border: rgba(var(--agy-accent-rgb), 0.22) !important;
-      background: rgba(var(--agy-base-rgb), 0.94) !important;
-      background-color: rgba(var(--agy-base-rgb), 0.94) !important;
-      backdrop-filter: blur(24px) saturate(124%) !important;
-      -webkit-backdrop-filter: blur(24px) saturate(124%) !important;
-      border: 1px solid rgba(var(--agy-accent-rgb), 0.36) !important;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.16) !important;
-      color: #f8f5fc !important;
+      background: rgba(var(--agy-base-rgb), 0.97) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.97) !important;
+      border: 1px solid rgba(var(--agy-accent-rgb), 0.34) !important;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78) !important;
     }
     [role="dialog"] [data-testid="settings-sidebar"] {
-      background: rgba(var(--agy-base-rgb), 0.95) !important;
-      background-color: rgba(var(--agy-base-rgb), 0.95) !important;
+      background: rgba(var(--agy-base-rgb), 0.98) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.98) !important;
       border-right: 1px solid rgba(var(--agy-accent-rgb), 0.18) !important;
     }
     [role="dialog"] [data-testid="settings-sidebar"] .sticky {
-      background: rgba(var(--agy-base-rgb), 0.98) !important;
-      background-color: rgba(var(--agy-base-rgb), 0.98) !important;
+      background: rgba(var(--agy-base-rgb), 0.99) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.99) !important;
     }
     [role="dialog"] .bg-background {
-      background: rgba(var(--agy-base-rgb), 0.94) !important;
-      background-color: rgba(var(--agy-base-rgb), 0.94) !important;
+      background: rgba(var(--agy-base-rgb), 0.97) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.97) !important;
     }
 
-    /* Keep menus, popovers, model selector & dropdown overlays high-opacity frosted glass */
+    /* Keep menus, popovers, model selector, fastpick, tooltips & toasts high-opacity frosted glass */
     .agy-overlay,
+    .agy-fastpick,
+    .quick-input-widget,
+    .toast-root,
     [role="menu"],
+    [role="tooltip"],
     [role="presentation"][data-open] > [role="listbox"],
     [role="listbox"][data-base-ui-focusable] {
-      --card: rgba(var(--agy-base-rgb), 0.94) !important;
-      --popover: rgba(var(--agy-base-rgb), 0.95) !important;
-      --background: rgb(var(--agy-base-rgb)) !important;
-      --color-background: rgba(var(--agy-base-rgb), 0.94) !important;
-      --border: rgba(var(--agy-accent-rgb), 0.30) !important;
-      background: rgba(var(--agy-base-rgb), 0.94) !important;
-      background-color: rgba(var(--agy-base-rgb), 0.94) !important;
-      backdrop-filter: blur(24px) saturate(128%) !important;
-      -webkit-backdrop-filter: blur(24px) saturate(128%) !important;
-      border: 1px solid rgba(var(--agy-accent-rgb), 0.34) !important;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.14) !important;
+      background: rgba(var(--agy-base-rgb), 0.96) !important;
+      background-color: rgba(var(--agy-base-rgb), 0.96) !important;
+      backdrop-filter: blur(24px) saturate(124%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(124%) !important;
+      border: 1px solid rgba(var(--agy-accent-rgb), 0.32) !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.74) !important;
     }
     .agy-overlay-item:hover,
     .agy-overlay-item[data-highlighted],
@@ -504,36 +539,26 @@
       background: rgba(var(--agy-accent-rgb), 0.18) !important;
     }
 
-    /* Right Sidecar Panel Backing (only spans sidecar when open) */
+    /* Keep Right Sidecar Panel Backing solid/opaque so other plugins (usage-monitor, etc.) never bleed through */
     [data-side-panel-body] {
-      background: rgba(var(--agy-base-rgb), 0.62) !important;
-      backdrop-filter: blur(14px) saturate(120%) !important;
-      -webkit-backdrop-filter: blur(14px) saturate(120%) !important;
+      border-left: 1px solid rgba(var(--agy-accent-rgb), 0.22) !important;
     }
 
-    /* Top Titlebar + Right Sidecar Strip + Window Controls Bar */
+    /* Top Titlebar + Window Controls Bar (chat area only; keep sidecar tab strip clean) */
     [data-agy-wp-titlebar="1"],
     div:has(> [data-testid="pane-titlebar-toolbar"]) {
-      background: rgba(var(--agy-base-rgb), 0.40) !important;
+      background: rgba(var(--agy-base-rgb), 0.42) !important;
       backdrop-filter: blur(16px) saturate(124%) !important;
       -webkit-backdrop-filter: blur(16px) saturate(124%) !important;
       border-bottom: 1px solid rgba(var(--agy-accent-rgb), 0.18) !important;
-      color: #fcf6ec !important;
+      color: #f8f5fc !important;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.80);
     }
     [data-agy-wp-titlebar-side="1"] {
-      background: rgba(var(--agy-base-rgb), 0.48) !important;
-      backdrop-filter: blur(16px) saturate(124%) !important;
-      -webkit-backdrop-filter: blur(16px) saturate(124%) !important;
       border-bottom: 1px solid rgba(var(--agy-accent-rgb), 0.18) !important;
-      color: #fcf6ec !important;
     }
     [data-agy-wp-winctrl="1"] {
-      background: rgba(var(--agy-base-rgb), 0.40) !important;
-      backdrop-filter: blur(16px) saturate(124%) !important;
-      -webkit-backdrop-filter: blur(16px) saturate(124%) !important;
       border-bottom: 1px solid rgba(var(--agy-accent-rgb), 0.18) !important;
-      color: #fcf6ec !important;
     }
 
     /* Left Sidebar: Single continuous warm frosted glass, ZERO inner gray boxes */
@@ -644,54 +669,67 @@
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.62) !important;
     }
 
-    /* Assistant Message Card (Bright Crisp Typography + Translucent Theme Glass) */
-    [data-testid="planner-response-text"] {
+    /* Scheme 1 Toggle (body.agy-wp-read-card): AI Reply Frosted Card + High-Contrast Code/File-Link Pills + Crisp Text Shadow */
+    body.agy-wp-read-card [data-testid="planner-response-text"],
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) {
       background: linear-gradient(
         180deg,
-        rgba(var(--agy-ai-rgb), var(--agy-wp-ai-a, 0.18)) 0%,
-        rgba(var(--agy-base-rgb), var(--agy-wp-ai-a2, 0.23)) 100%
+        rgba(var(--agy-ai-rgb), calc(var(--agy-wp-ai-a, 0.18) + 0.14)) 0%,
+        rgba(var(--agy-base-rgb), calc(var(--agy-wp-ai-a2, 0.23) + 0.20)) 100%
       ) !important;
-      backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(128%) !important;
-      -webkit-backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(128%) !important;
+      backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
+      -webkit-backdrop-filter: blur(var(--agy-wp-ai-blur, 9px)) saturate(126%) !important;
       border: 1px solid rgba(var(--agy-accent-rgb), var(--agy-wp-ai-border-a, 0.36)) !important;
       border-radius: 14px !important;
       padding: 13px 17px !important;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.16) !important;
       color: #f8f5fc !important;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.60) !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.94), 0 0 8px rgba(0, 0, 0, 0.64) !important;
     }
-    [data-testid="planner-response-text"] h1,
-    [data-testid="planner-response-text"] h2,
-    [data-testid="planner-response-text"] h3,
-    [data-testid="planner-response-text"] h4,
-    [data-testid="planner-response-text"] strong,
-    [data-testid="planner-response-text"] b,
-    [data-testid="planner-response-text"] p,
-    [data-testid="planner-response-text"] li {
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h1,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h2,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h3,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) h4,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) strong,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) b,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) p,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) li,
+    body.agy-wp-read-card [data-testid="planner-response-text"] p,
+    body.agy-wp-read-card [data-testid="planner-response-text"] li {
       color: #f8f5fc !important;
     }
-    [data-testid="planner-response-text"] a {
+    body.agy-wp-read-card [data-testid="conversation-view"] :not(pre) > code,
+    body.agy-wp-adaptive-mask [data-testid="conversation-view"] :not(pre) > code {
+      background: rgba(var(--agy-base-rgb), 0.78) !important;
+      border: 1px solid rgba(var(--agy-accent-rgb), 0.42) !important;
+      color: #fff2f8 !important;
+      border-radius: 5px !important;
+      padding: 0.08em 0.38em !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92) !important;
+    }
+    body.agy-wp-read-card [data-testid="conversation-view"] button.inline-pill,
+    body.agy-wp-read-card [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text a,
+    body.agy-wp-adaptive-mask [data-testid="conversation-view"] button.inline-pill,
+    body.agy-wp-adaptive-mask [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text a {
+      background: rgba(var(--agy-base-rgb), 0.74) !important;
+      border: 1px solid rgba(var(--agy-accent-rgb), 0.36) !important;
       color: rgb(var(--agy-accent-rgb)) !important;
-      text-decoration-color: rgba(var(--agy-accent-rgb), 0.56) !important;
+      border-radius: 5px !important;
+      padding: 0 5px !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92) !important;
+    }
+    body.agy-wp-adaptive-mask [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) {
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 9px rgba(0, 0, 0, 0.70) !important;
     }
 
-    /* Code Blocks & Inline Code */
-    pre {
+    /* Scope code blocks strictly inside chat conversation view */
+    [data-testid="conversation-view"] pre {
       background: rgba(var(--agy-base-rgb), var(--agy-wp-code-a, 0.48)) !important;
       border: 1px solid rgba(var(--agy-accent-rgb), 0.30) !important;
       backdrop-filter: blur(8px) !important;
       -webkit-backdrop-filter: blur(8px) !important;
       border-radius: 10px !important;
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
-    }
-    [data-testid="planner-response-text"] :not(pre) > code,
-    [data-testid="user-message-bubble"] :not(pre) > code {
-      background: rgba(var(--agy-base-rgb), var(--agy-wp-inline-code-a, 0.58)) !important;
-      border: 1px solid rgba(var(--agy-accent-rgb), 0.38) !important;
-      color: rgb(var(--agy-accent-rgb)) !important;
-      border-radius: 5px !important;
-      padding: 0.08em 0.36em !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88) !important;
     }
 
     /* Tool / Worked-for Collapsible Bars & Step Checklist Cards */
@@ -978,6 +1016,10 @@
   wpRoot.setAttribute('data-agy-wp-node', '1');
   wpRoot.innerHTML = `
     <div class="agy-wp-img"></div>
+    <video class="agy-wp-video" autoplay loop muted playsinline preload="auto"></video>
+    <iframe class="agy-wp-web" sandbox="allow-scripts allow-same-origin" loading="eager"></iframe>
+    <canvas id="agy-wp-fx-canvas"></canvas>
+    <canvas id="agy-wp-adaptive-mask"></canvas>
     <div class="agy-wp-overlay"></div>
     <div class="agy-wp-radial"></div>
     <div class="agy-wp-dim"></div>
@@ -985,15 +1027,344 @@
   document.body.insertBefore(wpRoot, document.body.firstChild);
 
   const wpImgEl = wpRoot.querySelector('.agy-wp-img');
+  const wpVideoEl = wpRoot.querySelector('.agy-wp-video');
+  const wpWebEl = wpRoot.querySelector('.agy-wp-web');
+  const wpFxCanvas = wpRoot.querySelector('#agy-wp-fx-canvas');
+  const wpAdaptiveMask = wpRoot.querySelector('#agy-wp-adaptive-mask');
   const wpOverlayEl = wpRoot.querySelector('.agy-wp-overlay');
   const wpRadialEl = wpRoot.querySelector('.agy-wp-radial');
   const rootStyle = document.documentElement.style;
 
-  const setWallpaperVisual = (url) => {
-    state.currentWpUrl = url;
-    wpImgEl.style.backgroundImage = `url("${url}")`;
+  // Scheme 3: 20x12 local adaptive luminance highlight mask (darkens ONLY bright regions, 0% on dark regions)
+  const renderAdaptiveHighlightMask = () => {
+    document.body.classList.toggle('agy-wp-adaptive-mask', Boolean(state.adaptiveHighlightMask));
+    if (!wpAdaptiveMask || !state.adaptiveHighlightMask) return;
+    const sampleUrl = state.mediaType === 'image' ? state.currentWpUrl : (state.posterUrl || '');
+    if (!sampleUrl) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const vw = Math.max(320, Math.round(window.innerWidth));
+        const vh = Math.max(240, Math.round(window.innerHeight));
+        const gw = 20, gh = 12;
+        const sample = document.createElement('canvas');
+        sample.width = gw; sample.height = gh;
+        const sctx = sample.getContext('2d');
+        const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const viewRatio = vw / vh;
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (imgRatio > viewRatio) {
+          sw = img.naturalHeight * viewRatio;
+          sx = (img.naturalWidth - sw) * 0.5;
+        } else {
+          sh = img.naturalWidth / viewRatio;
+          sy = (img.naturalHeight - sh) * 0.5;
+        }
+        sctx.drawImage(img, sx, sy, sw, sh, 0, 0, gw, gh);
+        const px = sctx.getImageData(0, 0, gw, gh).data;
+
+        const small = document.createElement('canvas');
+        small.width = gw; small.height = gh;
+        const mctx = small.getContext('2d');
+        const mImg = mctx.createImageData(gw, gh);
+        for (let i = 0; i < gw * gh; i++) {
+          const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+          const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+          const excess = Math.max(0, (luma - 0.36) / 0.64);
+          const alpha = Math.min(0.74, Math.pow(excess, 1.15) * 0.76);
+          mImg.data[i * 4] = 10;
+          mImg.data[i * 4 + 1] = 6;
+          mImg.data[i * 4 + 2] = 10;
+          mImg.data[i * 4 + 3] = Math.round(alpha * 255);
+        }
+        mctx.putImageData(mImg, 0, 0);
+
+        wpAdaptiveMask.width = vw;
+        wpAdaptiveMask.height = vh;
+        const ctx = wpAdaptiveMask.getContext('2d');
+        ctx.clearRect(0, 0, vw, vh);
+        ctx.filter = 'blur(32px)';
+        ctx.drawImage(small, -32, -32, vw + 64, vh + 64);
+        ctx.filter = 'none';
+      } catch (e) {}
+    };
+    img.src = sampleUrl;
   };
-  setWallpaperVisual(DEFAULT_WP_URL);
+
+  const isSidecarOrChildFrameFocused = () => {
+    try {
+      const ae = document.activeElement;
+      return Boolean(ae && (ae.tagName === 'IFRAME' || ae.tagName === 'WEBVIEW'));
+    } catch { return false; }
+  };
+  let windowFocused = !document.hidden && (
+    (typeof document.hasFocus === 'function' ? document.hasFocus() : true) ||
+    isSidecarOrChildFrameFocused()
+  );
+  const reducedMotionMq = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+  const isMotionPermitted = () => {
+    if (!state.motionEnabled) return false;
+    if (reducedMotionMq && reducedMotionMq.matches) return false;
+    if (state.pauseOnBlur && (document.hidden || (!windowFocused && !isSidecarOrChildFrameFocused()))) return false;
+    return true;
+  };
+
+  const syncVideoPlayback = () => {
+    if (!wpVideoEl || state.mediaType !== 'video') return;
+    const rate = Math.max(0.25, Math.min(2.0, Number(state.videoPlaybackRate) || 1));
+    if (Math.abs(wpVideoEl.playbackRate - rate) > 0.01) {
+      try { wpVideoEl.playbackRate = rate; } catch (e) {}
+    }
+    const shouldPlay = isMotionPermitted() && !state.videoPaused;
+    if (shouldPlay) {
+      if (wpVideoEl.paused) {
+        const p = wpVideoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } else if (!wpVideoEl.paused) {
+      try { wpVideoEl.pause(); } catch (e) {}
+    }
+  };
+
+  const syncEcoMode = () => {
+    const activeMotion = isMotionPermitted() && (
+      (state.mediaType === 'video' && !state.videoPaused) ||
+      state.mediaType === 'web' ||
+      state.ambientEffect !== 'none'
+    );
+    document.body.classList.toggle('agy-wp-eco-motion', Boolean(state.motionEcoBlur && activeMotion));
+  };
+
+  const setWallpaperVisual = (url, mediaType = 'image') => {
+    state.currentWpUrl = url;
+    state.mediaType = ['video', 'web'].includes(mediaType) ? mediaType : 'image';
+
+    if (state.mediaType === 'video' && wpVideoEl) {
+      wpImgEl.style.display = 'none';
+      wpImgEl.style.backgroundImage = 'none';
+      if (wpWebEl) { wpWebEl.style.display = 'none'; wpWebEl.src = 'about:blank'; }
+      wpVideoEl.style.display = 'block';
+      wpVideoEl.muted = true;
+      wpVideoEl.loop = true;
+      wpVideoEl.autoplay = true;
+      wpVideoEl.src = url;
+      syncVideoPlayback();
+    } else if (state.mediaType === 'web' && wpWebEl) {
+      wpImgEl.style.display = 'none';
+      wpImgEl.style.backgroundImage = 'none';
+      if (wpVideoEl) {
+        try { wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch (e) {}
+        wpVideoEl.style.display = 'none';
+      }
+      wpWebEl.style.display = 'block';
+      wpWebEl.src = url || 'about:blank';
+    } else {
+      if (wpVideoEl) {
+        try { wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch (e) {}
+        wpVideoEl.style.display = 'none';
+      }
+      if (wpWebEl) { wpWebEl.style.display = 'none'; wpWebEl.src = 'about:blank'; }
+      wpImgEl.style.display = 'block';
+      wpImgEl.style.backgroundImage = `url("${url}")`;
+    }
+    syncEcoMode();
+  };
+  setWallpaperVisual(DEFAULT_WP_URL, state.mediaType);
+
+  // 2b. Theme-Linked Lightweight Ambient FX Engine (breathe / particles / petals / aurora)
+  let fxRafId = null;
+  let fxLastTs = 0;
+  let fxParticles = [];
+  let fxMouseX = 0;
+  let fxMouseY = 0;
+  let fxSmoothX = 0;
+  let fxSmoothY = 0;
+
+  const parseAccentTuple = () => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--agy-accent-rgb') || '243, 180, 118';
+    const m = raw.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [243, 180, 118];
+  };
+
+  const resetFxParticles = (w, h) => {
+    const intensity = Math.max(15, Math.min(100, Number(state.ambientIntensity) || 55)) / 100;
+    const count = state.ambientEffect === 'petals'
+      ? Math.round(14 + intensity * 24)
+      : Math.round(24 + intensity * 46);
+    fxParticles = [];
+    for (let i = 0; i < count; i++) {
+      fxParticles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: state.ambientEffect === 'petals' ? (2.2 + Math.random() * 4.2) : (1.0 + Math.random() * 2.8),
+        vx: state.ambientEffect === 'petals' ? (0.3 + Math.random() * 0.7) : ((Math.random() - 0.5) * 0.32),
+        vy: state.ambientEffect === 'petals' ? (0.45 + Math.random() * 0.85) : -(0.18 + Math.random() * 0.55),
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.25 + Math.random() * 0.65,
+      });
+    }
+  };
+
+  const resizeFxCanvas = () => {
+    if (!wpFxCanvas) return;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(window.innerWidth));
+    const h = Math.max(1, Math.round(window.innerHeight));
+    wpFxCanvas.width = Math.round(w * dpr);
+    wpFxCanvas.height = Math.round(h * dpr);
+    const ctx = wpFxCanvas.getContext('2d');
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (state.ambientEffect === 'particles' || state.ambientEffect === 'petals') {
+      resetFxParticles(w, h);
+    }
+  };
+
+  const stopAmbientFx = () => {
+    if (fxRafId !== null) {
+      cancelAnimationFrame(fxRafId);
+      fxRafId = null;
+    }
+    if (wpFxCanvas) {
+      wpFxCanvas.style.display = 'none';
+      const ctx = wpFxCanvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, wpFxCanvas.width, wpFxCanvas.height);
+    }
+    if (wpImgEl) wpImgEl.style.transform = '';
+    if (wpVideoEl) wpVideoEl.style.transform = '';
+  };
+
+  const startAmbientFx = () => {
+    stopAmbientFx();
+    syncEcoMode();
+    if (!isMotionPermitted() || state.ambientEffect === 'none' || state.mediaType === 'web') {
+      return;
+    }
+    const mode = state.ambientEffect;
+    const intensity = Math.max(15, Math.min(100, Number(state.ambientIntensity) || 55)) / 100;
+    const frameInterval = 1000 / ([24, 30, 60].includes(Number(state.ambientFps)) ? Number(state.ambientFps) : 30);
+
+    if (mode !== 'breathe' && wpFxCanvas) {
+      wpFxCanvas.style.display = 'block';
+      resizeFxCanvas();
+    }
+
+    const step = (ts) => {
+      fxRafId = requestAnimationFrame(step);
+      if (ts - fxLastTs < frameInterval) return;
+      const dt = Math.min(0.08, (ts - (fxLastTs || ts)) / 1000 || 0.033);
+      fxLastTs = ts;
+
+      if (mode === 'breathe') {
+        fxSmoothX += (fxMouseX - fxSmoothX) * 0.06;
+        fxSmoothY += (fxMouseY - fxSmoothY) * 0.06;
+        const preset = PRESETS[state.preset] || PRESETS.v2;
+        const baseShift = preset.imgTransform.includes('13%') ? 13 : (preset.imgTransform.includes('15%') ? 15 : 0);
+        const breatheScale = 1.03 + Math.sin(ts * 0.00055) * (0.012 + intensity * 0.014);
+        const px = (-fxSmoothX * (6 + intensity * 8)).toFixed(1);
+        const py = (-fxSmoothY * (4 + intensity * 6)).toFixed(1);
+        const tf = `translateX(${baseShift}%) translate(${px}px, ${py}px) scale(${breatheScale.toFixed(4)})`;
+        if (state.mediaType === 'video' && wpVideoEl) wpVideoEl.style.transform = tf;
+        else if (wpImgEl) wpImgEl.style.transform = tf;
+        return;
+      }
+
+      if (!wpFxCanvas) return;
+      const ctx = wpFxCanvas.getContext('2d');
+      if (!ctx) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+      const [ar, ag, ab] = parseAccentTuple();
+
+      if (mode === 'aurora') {
+        const t = ts * 0.00055;
+        const lobes = [
+          { x: w * (0.28 + Math.sin(t) * 0.16), y: h * (0.30 + Math.cos(t * 0.8) * 0.12), r: Math.max(w, h) * 0.46, a: 0.18 * intensity },
+          { x: w * (0.70 + Math.cos(t * 0.7) * 0.14), y: h * (0.64 + Math.sin(t * 0.9) * 0.12), r: Math.max(w, h) * 0.42, a: 0.15 * intensity },
+          { x: w * (0.50 + Math.sin(t * 1.2 + 1.4) * 0.18), y: h * (0.48 + Math.cos(t * 1.1) * 0.14), r: Math.max(w, h) * 0.32, a: 0.11 * intensity },
+        ];
+        ctx.globalCompositeOperation = 'screen';
+        for (const l of lobes) {
+          const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+          g.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, ${l.a.toFixed(3)})`);
+          g.addColorStop(0.50, `rgba(${ar}, ${ag}, ${ab}, ${(l.a * 0.38).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      const speedMul = 32 * dt * (0.65 + intensity * 0.7);
+      for (const p of fxParticles) {
+        p.phase += dt * 1.4;
+        p.x += (p.vx + Math.sin(p.phase) * (mode === 'petals' ? 0.55 : 0.18)) * speedMul;
+        p.y += p.vy * speedMul;
+        if (p.y < -12) { p.y = h + 10; p.x = Math.random() * w; }
+        if (p.y > h + 12) { p.y = -10; p.x = Math.random() * w; }
+        if (p.x < -12) p.x = w + 10;
+        if (p.x > w + 12) p.x = -10;
+
+        const twinkle = 0.62 + 0.38 * Math.sin(p.phase * 1.3);
+        const alpha = Math.min(0.82, p.alpha * twinkle * (0.35 + intensity * 0.65));
+
+        if (mode === 'petals') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.phase * 0.7);
+          ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.75, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.2);
+          g.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(3)})`);
+          g.addColorStop(0.35, `rgba(${ar}, ${ag}, ${ab}, ${(alpha * 0.68).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    };
+    fxLastTs = 0;
+    fxRafId = requestAnimationFrame(step);
+  };
+
+  const onWindowFocus = () => { windowFocused = true; syncVideoPlayback(); startAmbientFx(); };
+  const onWindowBlur = () => {
+    setTimeout(() => {
+      if (isSidecarOrChildFrameFocused()) {
+        windowFocused = true;
+        return;
+      }
+      windowFocused = false;
+      syncVideoPlayback();
+      if (!isMotionPermitted()) stopAmbientFx();
+      syncEcoMode();
+    }, 60);
+  };
+  const onVisChange = () => { syncVideoPlayback(); if (isMotionPermitted()) startAmbientFx(); else stopAmbientFx(); syncEcoMode(); };
+  const onFxMouseMove = (e) => {
+    if (state.ambientEffect !== 'breathe') return;
+    fxMouseX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+    fxMouseY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+  };
+  window.addEventListener('focus', onWindowFocus);
+  window.addEventListener('blur', onWindowBlur);
+  document.addEventListener('visibilitychange', onVisChange);
+  window.addEventListener('mousemove', onFxMouseMove, { passive: true });
+  const onResizeAll = () => { resizeFxCanvas(); renderAdaptiveHighlightMask(); };
+  window.addEventListener('resize', onResizeAll);
+  startAmbientFx();
+  renderAdaptiveHighlightMask();
 
   const applyThemeVars = () => {
     const preset = PRESETS[state.preset] || PRESETS.v2;
@@ -1009,6 +1380,10 @@
     const userBlur = Math.round(4 + a * 18);
     const aiBlur = Math.round(5 + a * 20);
     const bri = Math.max(70, Math.min(140, state.brightness)) / 100;
+    const bgBlur = Math.max(0, Math.min(24, Number(state.wallpaperBlur || 0)));
+    // Slightly scale up when blurred so edge pixels never bleed dark border
+    const blurScaleExtra = bgBlur > 0 ? Math.min(0.08, bgBlur * 0.003) : 0;
+    const baseTransform = preset.imgTransform.replace(/scale\(([0-9.]+)\)/, (_, s) => `scale(${(parseFloat(s) + blurScaleExtra).toFixed(3)})`);
 
     const pal = state.palette || {};
     const customDerived = state.accentMode === 'custom' ? deriveFromHex(state.customAccentHex) : null;
@@ -1035,11 +1410,12 @@
     rootStyle.setProperty('--agy-wp-ai-blur', aiBlur + 'px');
     rootStyle.setProperty('--agy-wp-ai-border-a', String(preset.aiBorderAlpha));
     rootStyle.setProperty('--agy-wp-dim', (Math.max(0, Math.min(60, state.dim)) / 100).toFixed(2));
+    rootStyle.setProperty('--agy-wp-bg-blur', bgBlur + 'px');
     rootStyle.setProperty('--agy-wp-bri', bri.toFixed(2));
-    rootStyle.setProperty('--agy-wp-img-transform', preset.imgTransform);
-    rootStyle.setProperty('--code-block-bg', `rgba(${baseRgb}, ${codeA.toFixed(2)})`, 'important');
-    rootStyle.setProperty('--code-bg', `rgba(${baseRgb}, ${inlineCodeA.toFixed(2)})`, 'important');
+    rootStyle.setProperty('--agy-wp-img-transform', baseTransform);
     document.body.classList.toggle('agy-wp-show-hud', Boolean(state.showHud));
+    document.body.classList.toggle('agy-wp-read-card', Boolean(state.readabilityCard));
+    document.body.classList.toggle('agy-wp-adaptive-mask', Boolean(state.adaptiveHighlightMask));
 
     wpOverlayEl.style.background = preset.overlay;
     wpRadialEl.style.background = preset.radial;
@@ -1110,15 +1486,23 @@
       else row.removeAttribute('data-agy-wp-active-row');
     });
 
-    // Sweep opaque neutral backgrounds on main area shells
+    /* Sweep opaque neutral backgrounds on main chat shells ONLY (never inside sidecar/other plugin panes, dialogs, terminal, or non-chat pages) */
+    const isChatOrHomeView = Boolean(document.querySelector('[data-testid="conversation-view"], .agy-home'));
+    if (!isChatOrHomeView) {
+      document.querySelectorAll('[data-agy-wp-clear="1"]').forEach(el => el.removeAttribute('data-agy-wp-clear'));
+      return;
+    }
     const vw = window.innerWidth, vh = window.innerHeight;
     document.querySelectorAll('div, section, main').forEach(el => {
       if (el.closest('#agy-wp-hud') || el.closest('#agy-wp-drawer') || el.closest('#agy-wp-root')) return;
-      if (el.getAttribute('role') === 'navigation' || el.closest('[data-side-panel-body]')) return;
+      if (el.getAttribute('role') === 'navigation' || el.closest('[data-side-panel-body]') || el.closest('[data-testid="sidecar-iframe-slot"]')) return;
+      if (el.closest('[data-testid="bottom-terminal-panel"]') || el.closest('.toast-root') || el.closest('.agy-fastpick') || el.closest('.quick-input-widget')) return;
+      if (el.closest('[role="dialog"]') || el.closest('[role="alertdialog"]') || el.closest('.agy-overlay') || el.closest('[role="menu"]')) return;
+      if (el.querySelector('[data-testid="sidecar-iframe-slot"]') && !el.querySelector('[data-testid="conversation-view"]')) return;
       const role = el.getAttribute('role') || '';
       const tid = el.getAttribute('data-testid') || '';
       if (['dialog', 'menu', 'listbox', 'tooltip', 'alertdialog'].includes(role)) return;
-      if (['user-message-bubble', 'planner-response-text', 'sidecar-iframe-slot'].includes(tid)) return;
+      if (['user-message-bubble', 'planner-response-text', 'sidecar-iframe-slot', 'bottom-terminal-panel'].includes(tid)) return;
       if (el.id === 'antigravity.agentSidePanelInputBox' || el.closest('[id="antigravity.agentSidePanelInputBox"]')) return;
       if (el.hasAttribute('data-agy-wp-titlebar') || el.hasAttribute('data-agy-wp-titlebar-side') || el.hasAttribute('data-agy-wp-winctrl')) return;
       const r = el.getBoundingClientRect();
@@ -1620,7 +2004,19 @@
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('resize', positionHud);
     if (navElRoot) navElRoot.removeEventListener('scroll', onNavScroll, { capture: true });
-    document.body.classList.remove('agy-wp-peek', 'agy-wp-show-hud');
+    stopAmbientFx();
+    window.removeEventListener('focus', onWindowFocus);
+    window.removeEventListener('blur', onWindowBlur);
+    document.removeEventListener('visibilitychange', onVisChange);
+    window.removeEventListener('mousemove', onFxMouseMove);
+    window.removeEventListener('resize', onResizeAll);
+    if (wpVideoEl) {
+      try { wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch (e) {}
+    }
+    if (wpWebEl) {
+      try { wpWebEl.src = 'about:blank'; } catch (e) {}
+    }
+    document.body.classList.remove('agy-wp-peek', 'agy-wp-show-hud', 'agy-wp-eco-motion', 'agy-wp-read-card', 'agy-wp-adaptive-mask');
     document.querySelectorAll('#agy-wp-style, #agy-wp-root, #agy-wp-hud, #agy-wp-drawer, [data-agy-wp-node]').forEach(el => el.remove());
     document.querySelectorAll(
       '[data-agy-wp-clear], [data-agy-wp-titlebar], [data-agy-wp-titlebar-side], [data-agy-wp-winctrl], [data-agy-wp-active-row], [data-agy-wp-stuck]'
@@ -1636,7 +2032,7 @@
       '--agy-accent-rgb', '--agy-base-rgb', '--agy-user-rgb', '--agy-ai-rgb',
       '--agy-wp-alpha', '--agy-wp-user-a', '--agy-wp-user-a2', '--agy-wp-ai-a', '--agy-wp-ai-a2',
       '--agy-wp-tool-a', '--agy-wp-code-a', '--agy-wp-inline-code-a', '--agy-wp-composer-a',
-      '--agy-wp-user-blur', '--agy-wp-ai-blur', '--agy-wp-ai-border-a', '--agy-wp-dim',
+      '--agy-wp-user-blur', '--agy-wp-ai-blur', '--agy-wp-ai-border-a', '--agy-wp-dim', '--agy-wp-bg-blur',
       '--agy-wp-bri', '--agy-wp-sat', '--agy-wp-con', '--agy-wp-img-transform',
       '--code-block-bg', '--code-bg'
     ].forEach(p => rootStyle.removeProperty(p));
@@ -1651,10 +2047,9 @@
   restoreBtn.addEventListener('click', () => window.__agyWpCleanup(true));
   drawer.querySelector('#agy-wp-drawer-restore').addEventListener('click', () => window.__agyWpCleanup(true));
 
-  // Verify wallpaper image loads and return DOM diagnostics
+  // Verify wallpaper media loads and return DOM diagnostics
   return new Promise((resolve) => {
-    const probe = new Image();
-    probe.onload = () => {
+    const buildSnap = (imgW, imgH) => {
       const snap = (el) => {
         if (!el) return null;
         const cs = getComputedStyle(el);
@@ -1669,10 +2064,11 @@
       const projHeadersBg = Array.from(document.querySelectorAll('div[role="navigation"] [data-testid="project-header"]'))
         .slice(0, 6)
         .map(el => getComputedStyle(el).backgroundColor);
-      resolve({
+      return {
         ok: true,
-        imgW: probe.naturalWidth,
-        imgH: probe.naturalHeight,
+        mediaType: state.mediaType,
+        imgW,
+        imgH,
         preset: state.preset,
         alpha: state.alpha,
         brightness: state.brightness,
@@ -1693,8 +2089,30 @@
           })(),
           hud: snap(document.getElementById('agy-wp-hud')),
         },
-      });
+      };
     };
+
+    if (state.mediaType === 'web' && wpWebEl) {
+      return resolve(buildSnap(window.innerWidth, window.innerHeight));
+    }
+
+    if (state.mediaType === 'video' && wpVideoEl) {
+      let settled = false;
+      const done = (ok, err) => {
+        if (settled) return;
+        settled = true;
+        if (!ok) return resolve({ ok: false, mediaType: 'video', error: err || '视频壁纸加载失败' });
+        resolve(buildSnap(wpVideoEl.videoWidth || 0, wpVideoEl.videoHeight || 0));
+      };
+      const timer = setTimeout(() => done(true), 3500);
+      wpVideoEl.addEventListener('loadeddata', () => { clearTimeout(timer); done(true); }, { once: true });
+      wpVideoEl.addEventListener('error', () => { clearTimeout(timer); done(false, '视频解码失败'); }, { once: true });
+      if (wpVideoEl.readyState >= 2) { clearTimeout(timer); done(true); }
+      return;
+    }
+
+    const probe = new Image();
+    probe.onload = () => resolve(buildSnap(probe.naturalWidth, probe.naturalHeight));
     probe.onerror = () => resolve({ ok: false, error: '壁纸图片加载失败' });
     probe.src = DEFAULT_WP_URL;
   });

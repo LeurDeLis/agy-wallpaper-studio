@@ -6,49 +6,51 @@
 <title>Wallpaper Studio</title>
 <style>
   :root {
-    --accent: #f5af62;
-    --bg: #14100d;
-    --card: #1d1713;
-    --card-border: rgba(245, 175, 98, 0.24);
-    --text: #f7f1e8;
-    --muted: #b7a999;
-    --danger: #e27d70;
-    --ok: #5bc99a;
+    --wp-accent: #f5af62;
+    --wp-bg: #121216;
+    --wp-card: #1a1a20;
+    --wp-card-border: rgba(255, 255, 255, 0.12);
+    --wp-text: #f6f3f8;
+    --wp-muted: #b8b2c2;
+    --wp-danger: #e27d70;
+    --wp-ok: #5bc99a;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    padding: 16px;
-    background: var(--color-background-primary, var(--bg));
-    color: var(--color-text-primary, var(--text));
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--wp-bg) !important;
+    background-color: var(--wp-bg) !important;
+    color: var(--wp-text) !important;
+    color-scheme: dark !important;
     font-family: var(--font-sans, "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif);
     font-size: 13px;
     line-height: 1.45;
   }
-  .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .head {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
   }
   .brand { display: flex; align-items: center; gap: 10px; }
   .dot {
-    width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
+    width: 12px; height: 12px; border-radius: 50%; background: var(--wp-accent);
+    box-shadow: 0 0 12px var(--wp-accent);
   }
   h1 { margin: 0; font-size: 16px; font-weight: 650; }
-  .subtitle { font-size: 11px; color: var(--color-text-secondary, var(--muted)); }
+  .subtitle { font-size: 11px; color: var(--wp-muted); }
   .badge {
     font-size: 11px; padding: 3px 9px; border-radius: 999px;
-    border: 1px solid var(--card-border); color: var(--accent);
-    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--wp-accent); color: var(--wp-accent);
+    background: rgba(255,255,255,0.04);
   }
   .card {
-    background: var(--color-background-secondary, var(--card));
-    border: 1px solid var(--color-border-secondary, var(--card-border));
+    background: var(--wp-card);
+    border: 1px solid var(--wp-card-border);
     border-radius: 12px; padding: 12px 14px;
   }
   .card-title {
-    font-size: 12px; font-weight: 600; color: var(--accent);
+    font-size: 12px; font-weight: 600; color: var(--wp-accent);
     margin: 0 0 8px 0; display: flex; justify-content: space-between; align-items: center;
   }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -58,24 +60,25 @@
     border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.28);
     color: inherit; font-size: 12px; outline: none;
   }
-  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]:focus { border-color: var(--wp-accent); }
+  input[type="checkbox"] { accent-color: var(--wp-accent); }
   button {
     height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
     border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
-    color: inherit; font-size: 12px; transition: all 0.15s ease;
+    color: var(--wp-text); font-size: 12px; transition: all 0.15s ease;
   }
-  button:hover { border-color: var(--accent); background: rgba(255,255,255,0.12); }
-  button.primary { background: var(--accent); color: #19120b; border-color: var(--accent); font-weight: 600; }
+  button:hover { border-color: var(--wp-accent); background: rgba(255,255,255,0.12); }
+  button.primary { background: var(--wp-accent); color: #19120b; border-color: var(--wp-accent); font-weight: 600; }
   button.primary:hover { filter: brightness(1.06); }
-  button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; color: var(--accent); font-weight: 600; }
+  button.active { border-color: var(--wp-accent); box-shadow: 0 0 0 1px var(--wp-accent) inset; color: var(--wp-accent); font-weight: 600; }
   button.danger { border-color: rgba(226,125,112,0.5); color: #ffbfb6; }
   button.danger:hover { background: rgba(226,125,112,0.22); }
   .dropzone {
     margin-top: 8px; padding: 14px; border-radius: 10px; text-align: center;
     border: 1.5px dashed rgba(255,255,255,0.22); cursor: pointer;
-    color: var(--color-text-secondary, var(--muted)); font-size: 12px;
+    color: var(--wp-muted); font-size: 12px;
   }
-  .dropzone.drag { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.04); }
+  .dropzone.drag { border-color: var(--wp-accent); color: var(--wp-accent); background: rgba(255,255,255,0.04); }
   .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   input[type="color"] {
     width: 36px; height: 32px; padding: 0; border: 1px solid rgba(255,255,255,0.2);
@@ -85,12 +88,12 @@
     width: 24px; height: 24px; border-radius: 50%; padding: 0;
     border: 2px solid rgba(255,255,255,0.25);
   }
-  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--wp-accent); }
   .slider-row {
-    display: grid; grid-template-columns: 74px 1fr 44px; gap: 10px; align-items: center;
+    display: grid; grid-template-columns: 78px 1fr 44px; gap: 10px; align-items: center;
     margin: 6px 0;
   }
-  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--wp-accent); }
   .grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px;
   }
@@ -98,7 +101,7 @@
     position: relative; border-radius: 10px; overflow: hidden; cursor: pointer;
     border: 1px solid rgba(255,255,255,0.14); height: 84px; background: #100c09;
   }
-  .wp-item.active { border: 2px solid var(--accent); box-shadow: 0 0 14px rgba(0,0,0,0.45); }
+  .wp-item.active { border: 2px solid var(--wp-accent); box-shadow: 0 0 14px rgba(0,0,0,0.45); }
   .wp-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .wp-item .lbl {
     position: absolute; inset: auto 0 0 0; padding: 3px 6px; font-size: 11px;
@@ -111,10 +114,10 @@
     border: none; font-size: 12px; line-height: 20px;
   }
   .status-bar {
-    font-size: 12px; min-height: 18px; color: var(--color-text-secondary, var(--muted));
+    font-size: 12px; min-height: 18px; color: var(--wp-muted);
   }
-  .status-bar.ok { color: var(--ok); }
-  .status-bar.err { color: var(--danger); }
+  .status-bar.ok { color: var(--wp-ok); }
+  .status-bar.err { color: var(--wp-danger); }
   .preview {
     height: 118px; border-radius: 10px; overflow: hidden; position: relative;
     background: #0f0b08; border: 1px solid rgba(255,255,255,0.12);
@@ -140,7 +143,10 @@
         <div class="subtitle">Antigravity 聊天壁纸与自适应主题插件</div>
       </div>
     </div>
-    <span class="badge" id="mode-badge">连接中...</span>
+    <div class="row" style="gap:6px;">
+      <span class="badge" id="mode-badge">连接中...</span>
+      <button id="btn-reload-ui" style="height:24px;padding:0 8px;font-size:11px;" title="刷新面板页面">↻</button>
+    </div>
   </div>
 
   <div class="preview" id="preview-box">
@@ -159,16 +165,17 @@
   <div class="card">
     <div class="card-title"><span>1. 设置壁纸来源</span></div>
     <div class="row">
-      <input type="text" id="path-input" placeholder="输入图片路径、Wallpaper Engine 目录或 scene.pkg..." />
+      <input type="text" id="path-input" placeholder="输入图片/视频路径、WE 目录、scene.pkg 或 431960 总目录..." />
       <button class="primary" id="btn-set-path">应用路径</button>
     </div>
     <div class="row">
       <button id="btn-desktop">读取当前桌面壁纸</button>
       <select id="desktop-select" style="display:none;height:32px;border-radius:8px;background:rgba(0,0,0,0.28);color:inherit;border:1px solid rgba(255,255,255,0.18);padding:0 8px;"></select>
-      <button id="btn-upload">上传单张图片</button>
-      <input type="file" id="file-input" accept="image/*" style="display:none" />
+      <button id="btn-upload">上传图片/视频</button>
+      <input type="file" id="file-input" accept="image/*,video/mp4,video/webm" style="display:none" />
     </div>
-    <div class="dropzone" id="dropzone">拖拽单张图片到此处，或点击选择本地图片</div>
+    <div id="workshop-list" style="display:none;margin-top:8px;max-height:150px;overflow-y:auto;border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:6px;"></div>
+    <div class="dropzone" id="dropzone">拖拽单张图片或短视频到此处，或点击选择本地文件</div>
   </div>
 
   <div class="card">
@@ -193,24 +200,83 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><span>3. 方案预设与透明度微调</span></div>
+    <div class="card-title"><span>3. 动态壁纸与氛围动效</span></div>
+    <div class="row" style="margin-bottom:8px;">
+      <label class="row" style="gap:5px;cursor:pointer;font-size:12px;">
+        <input type="checkbox" id="chk-motion-enabled" checked />
+        <span>启用动态</span>
+      </label>
+      <label class="row" style="gap:5px;cursor:pointer;font-size:12px;">
+        <input type="checkbox" id="chk-pause-blur" checked />
+        <span>失焦自动休眠</span>
+      </label>
+      <label class="row" style="gap:5px;cursor:pointer;font-size:12px;">
+        <input type="checkbox" id="chk-eco-blur" checked />
+        <span>节能降模糊</span>
+      </label>
+    </div>
+    <div id="video-ctrl-row" class="row" style="display:none;margin-bottom:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.10);">
+      <button id="btn-video-toggle">暂停视频</button>
+      <span class="subtitle">倍速:</span>
+      <button data-vrate="0.5">0.5x</button>
+      <button data-vrate="0.75">0.75x</button>
+      <button data-vrate="1">1x</button>
+      <button data-vrate="1.25">1.25x</button>
+      <button data-vrate="1.5">1.5x</button>
+    </div>
+    <div class="subtitle" style="margin-bottom:6px;">静态图 / Scene 主题联动氛围动效（零依赖，自动跟随主题色）：</div>
+    <div class="row" style="margin-bottom:8px;">
+      <button data-ambient="none">关闭</button>
+      <button data-ambient="breathe">呼吸微视差</button>
+      <button data-ambient="particles">流光星尘</button>
+      <button data-ambient="petals">柔光飘落</button>
+      <button data-ambient="aurora">极光呼吸</button>
+    </div>
+    <div class="slider-row"><span>动效强度</span><input type="range" id="s-fx-int" min="15" max="100" value="55" /><span id="v-fx-int">55%</span></div>
+    <div class="row" style="margin-top:6px;">
+      <span class="subtitle">帧率上限:</span>
+      <button data-fps="24">24fps</button>
+      <button data-fps="30">30fps (推荐)</button>
+      <button data-fps="60">60fps</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>4. 方案预设与背景微调</span></div>
     <div class="row" style="margin-bottom:8px;">
       <button data-preset="v1">V1 金镜留白</button>
       <button data-preset="v2">V2 琥珀浮窗</button>
       <button data-preset="v3">V3 玄茶玉金</button>
     </div>
     <div class="slider-row"><span>气泡浓度</span><input type="range" id="s-alpha" min="5" max="95" value="18" /><span id="v-alpha">18%</span></div>
-    <div class="slider-row"><span>壁纸亮度</span><input type="range" id="s-bri" min="70" max="140" value="106" /><span id="v-bri">106%</span></div>
+    <div class="slider-row"><span>壁纸模糊</span><input type="range" id="s-wp-blur" min="0" max="24" value="0" /><span id="v-wp-blur">0px</span></div>
     <div class="slider-row"><span>背景压暗</span><input type="range" id="s-dim" min="0" max="60" value="0" /><span id="v-dim">0%</span></div>
-    <label class="row" style="margin-top:8px;cursor:pointer;font-size:12px;color:var(--color-text-secondary, var(--muted));">
-      <input type="checkbox" id="chk-show-hud" />
-      <span>在聊天窗顶部显示快捷悬浮条（默认关闭，仅通过本面板修改）</span>
-    </label>
+    <div class="subtitle" style="margin:10px 0 6px;">亮区文字防遮挡增强（壁纸局部过亮时可按需开启，支持叠加）：</div>
+    <div class="row">
+      <button id="btn-read-card" title="方案一：为 AI 回复加毛玻璃护字卡片，行内代码与文件链接加高对比深底胶囊">护字卡片层</button>
+      <button id="btn-adaptive-mask" title="方案三：实时分析壁纸局部亮度，只压亮区、暗部 0% 遮罩">局部高光压暗</button>
+    </div>
   </div>
 
   <div class="card" id="library-card" style="display:none;">
     <div class="card-title"><span>壁纸库（点击切换）</span></div>
     <div class="grid" id="library-grid"></div>
+  </div>
+
+  <div class="card" id="update-card">
+    <div class="card-title">
+      <span>5. 插件设置与 GitHub 更新</span>
+      <span id="update-ver-badge" style="font-family:monospace;font-size:11px;opacity:0.85;">v1.0.0</span>
+    </div>
+    <div id="update-meta" class="subtitle" style="margin-bottom:8px;">正在读取本地版本与仓库信息...</div>
+    <div class="row">
+      <button id="btn-check-update">检查更新</button>
+      <button id="btn-do-update" class="primary" disabled>从 GitHub 更新到本地</button>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <input type="text" id="proxy-input" placeholder="可选 HTTP 代理（如 http://127.0.0.1:7897，留空直连或跟系统）" />
+    </div>
+    <div id="update-detail" class="subtitle" style="margin-top:6px;white-space:pre-wrap;"></div>
   </div>
 
   <div class="status-bar" id="status-bar">就绪</div>
@@ -223,10 +289,10 @@
   const isHttpBridge = isSidecarMode || Boolean(BOOT && BOOT.url && BOOT.token);
   const apiBase = isSidecarMode ? '' : ((BOOT && BOOT.url) || '');
   const apiToken = (BOOT && BOOT.token) || new URLSearchParams(window.location.search).get('token') || '';
-  const wallpaperImgUrl = (id, v = '') =>
+  const wallpaperImgUrl = (id, v = '', poster = false) =>
     isSidecarMode
-      ? `/api/wallpaper?id=${encodeURIComponent(id)}${v ? `&v=${encodeURIComponent(v)}` : ''}`
-      : `${apiBase}/api/wallpaper?id=${encodeURIComponent(id)}&t=${encodeURIComponent(apiToken)}${v ? `&v=${encodeURIComponent(v)}` : ''}`;
+      ? `/api/wallpaper?id=${encodeURIComponent(id)}${poster ? '&poster=1' : ''}${v ? `&v=${encodeURIComponent(v)}` : ''}`
+      : `${apiBase}/api/wallpaper?id=${encodeURIComponent(id)}&t=${encodeURIComponent(apiToken)}${poster ? '&poster=1' : ''}${v ? `&v=${encodeURIComponent(v)}` : ''}`;
   const $ = (id) => document.getElementById(id);
   const statusBar = $('status-bar');
   const setStatus = (msg, kind = '') => {
@@ -304,7 +370,7 @@
     const pal = st.effectivePalette || cfg.palette || {};
     const accentHex = pal.accentHex || cfg.customAccentHex || '#f5af62';
 
-    document.documentElement.style.setProperty('--accent', accentHex);
+    document.documentElement.style.setProperty('--wp-accent', accentHex);
     $('accent-readout').textContent = `${cfg.accentMode === 'custom' ? '自定义' : '自动'} · ${accentHex}`;
     $('color-picker').value = /^#[0-9a-f]{6}$/i.test(accentHex) ? accentHex : '#f5af62';
     if (document.activeElement !== $('hex-input')) $('hex-input').value = accentHex;
@@ -316,17 +382,35 @@
 
     document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.dataset.preset === cfg.preset));
     $('s-alpha').value = cfg.alpha; $('v-alpha').textContent = `${cfg.alpha}%`;
-    $('s-bri').value = cfg.brightness; $('v-bri').textContent = `${cfg.brightness}%`;
-    $('s-dim').value = cfg.dim; $('v-dim').textContent = `${cfg.dim}%`;
-    if ($('chk-show-hud')) $('chk-show-hud').checked = Boolean(cfg.showHud);
+    const wpBlur = cfg.wallpaperBlur ?? 0;
+    $('s-wp-blur').value = wpBlur; $('v-wp-blur').textContent = `${wpBlur}px`;
+    $('s-dim').value = cfg.dim ?? 0; $('v-dim').textContent = `${cfg.dim ?? 0}%`;
+    $('btn-read-card').classList.toggle('active', Boolean(cfg.readabilityCard));
+    $('btn-adaptive-mask').classList.toggle('active', Boolean(cfg.adaptiveHighlightMask));
+
+    // Motion & ambient FX UI sync
+    $('chk-motion-enabled').checked = cfg.motionEnabled !== false;
+    $('chk-pause-blur').checked = cfg.pauseOnBlur !== false;
+    $('chk-eco-blur').checked = cfg.motionEcoBlur !== false;
+    $('s-fx-int').value = cfg.ambientIntensity ?? 55;
+    $('v-fx-int').textContent = `${cfg.ambientIntensity ?? 55}%`;
+    document.querySelectorAll('[data-ambient]').forEach(b => b.classList.toggle('active', b.dataset.ambient === (cfg.ambientEffect || 'none')));
+    document.querySelectorAll('[data-fps]').forEach(b => b.classList.toggle('active', Number(b.dataset.fps) === Number(cfg.ambientFps || 30)));
+    const curRate = Number(cfg.videoPlaybackRate || 1);
+    document.querySelectorAll('[data-vrate]').forEach(b => b.classList.toggle('active', Math.abs(Number(b.dataset.vrate) - curRate) < 0.02));
+    $('btn-video-toggle').textContent = cfg.videoPaused ? '继续播放' : '暂停视频';
 
     const src = cfg.wallpaperSource || {};
-    $('preview-title').textContent = src.label || cfg.wallpaper || '当前壁纸';
-    $('preview-sub').textContent = `方案 ${String(cfg.preset || 'v2').toUpperCase()} · 浓度 ${cfg.alpha}% · ${src.type || 'builtin'}`;
+    const isCurrentVideo = src.mediaType === 'video' || /\.(mp4|webm|mov|m4v|mkv)$/i.test(cfg.wallpaper || '');
+    const isCurrentWeb = src.mediaType === 'web' || /\.web$/i.test(cfg.wallpaper || '');
+    $('video-ctrl-row').style.display = isCurrentVideo ? 'flex' : 'none';
+    const prefix = isCurrentVideo ? '🎬 ' : (isCurrentWeb ? '🌐 ' : '');
+    $('preview-title').textContent = prefix + (src.label || cfg.wallpaper || '当前壁纸');
+    $('preview-sub').textContent = `方案 ${String(cfg.preset || 'v2').toUpperCase()} · 气泡 ${cfg.alpha}% · 模糊 ${wpBlur}px · 压暗 ${cfg.dim ?? 0}% · ${src.codec || src.type || 'builtin'}`;
 
     if (isHttpBridge && cfg.wallpaper) {
       const img = $('preview-img');
-      img.src = wallpaperImgUrl(cfg.wallpaper, cfg.updatedAt || Date.now());
+      img.src = wallpaperImgUrl(cfg.wallpaper, cfg.updatedAt || Date.now(), isCurrentVideo || isCurrentWeb);
       img.style.display = 'block';
     }
 
@@ -337,8 +421,11 @@
       for (const item of st.library) {
         const div = document.createElement('div');
         div.className = 'wp-item' + (item.id === cfg.wallpaper ? ' active' : '');
-        const imgUrl = wallpaperImgUrl(item.id);
-        div.innerHTML = `<img src="${imgUrl}" /><div class="lbl"></div>`;
+        const isVid = item.mediaType === 'video';
+        const isWeb = item.mediaType === 'web';
+        const imgUrl = wallpaperImgUrl(item.id, '', isVid || isWeb);
+        const tag = isVid ? '视频' : (isWeb ? '网页' : '');
+        div.innerHTML = `<img src="${imgUrl}" />${tag ? `<span style="position:absolute;top:4px;left:4px;background:rgba(0,0,0,0.72);color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">${tag}</span>` : ''}<div class="lbl"></div>`;
         div.querySelector('.lbl').textContent = item.name || item.id;
         if (!item.builtin) {
           const del = document.createElement('button');
@@ -415,13 +502,44 @@
   }
 
   // Bind controls
+  $('btn-reload-ui').onclick = () => window.location.reload();
   $('btn-apply').onclick = () => callAction('apply').then(() => setStatus('已应用并刷新所有窗口', 'ok'));
   $('btn-restore').onclick = () => callAction('restore').then(() => setStatus('已还原 Antigravity 原生界面', 'ok'));
-  $('btn-set-path').onclick = () => {
+  $('btn-set-path').onclick = async () => {
     const p = $('path-input').value.trim();
     if (!p) return setStatus('请输入壁纸路径或 Wallpaper Engine 目录', 'err');
+    const wsBox = $('workshop-list');
+    wsBox.style.display = 'none';
     setStatus('正在解析并应用路径...');
-    callAction('setPath', { path: p }).then(() => setStatus('已应用壁纸路径并同步主题色', 'ok'));
+    try {
+      await callAction('setPath', { path: p });
+      setStatus('已应用壁纸路径并同步主题色', 'ok');
+    } catch (err) {
+      if (isHttpBridge && String(err.message || '').includes('创意工坊总目录')) {
+        try {
+          const scan = await httpApi('/api/scan-workshop', 'POST', { path: p });
+          if (Array.isArray(scan.items) && scan.items.length > 0) {
+            wsBox.innerHTML = `<div class="subtitle" style="margin-bottom:6px;">扫描到 ${scan.items.length} 个工坊壁纸（点击一键应用）：</div>`;
+            for (const it of scan.items) {
+              const b = document.createElement('button');
+              b.style.cssText = 'width:100%;text-align:left;height:auto;padding:5px 8px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
+              b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:78%;"></span><span style="opacity:0.65;font-size:11px;">${it.type}</span>`;
+              b.firstChild.textContent = `${it.title} (${it.id})`;
+              b.onclick = () => {
+                $('path-input').value = it.path;
+                setStatus(`正在解码并应用: ${it.title}...`);
+                callAction('setPath', { path: it.path }).then(() => setStatus(`已应用: ${it.title}`, 'ok'));
+              };
+              wsBox.appendChild(b);
+            }
+            wsBox.style.display = 'block';
+            setStatus(`已扫描到 ${scan.items.length} 个工坊壁纸，请点击下方列表应用`, 'ok');
+          }
+        } catch {
+          // keep original error
+        }
+      }
+    }
   };
   $('path-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-set-path').click(); });
   $('btn-desktop').onclick = () => {
@@ -463,23 +581,158 @@
   let sliderTimer = null;
   const pushSliders = () => {
     $('v-alpha').textContent = `${$('s-alpha').value}%`;
-    $('v-bri').textContent = `${$('s-bri').value}%`;
+    $('v-wp-blur').textContent = `${$('s-wp-blur').value}px`;
     $('v-dim').textContent = `${$('s-dim').value}%`;
     clearTimeout(sliderTimer);
     sliderTimer = setTimeout(() => {
       callAction('update', {
         alpha: Number($('s-alpha').value),
-        brightness: Number($('s-bri').value),
+        wallpaperBlur: Number($('s-wp-blur').value),
         dim: Number($('s-dim').value),
-      }).then(() => setStatus('参数已同步', 'ok'));
-    }, 220);
+      }).then(() => setStatus('背景参数已同步', 'ok'));
+    }, 200);
   };
   $('s-alpha').oninput = pushSliders;
-  $('s-bri').oninput = pushSliders;
+  $('s-wp-blur').oninput = pushSliders;
   $('s-dim').oninput = pushSliders;
-  $('chk-show-hud').onchange = (e) => {
-    callAction('update', { showHud: Boolean(e.target.checked) })
-      .then(() => setStatus(e.target.checked ? '已显示聊天窗快捷悬浮条' : '已隐藏聊天窗快捷悬浮条', 'ok'));
+
+  $('btn-read-card').onclick = () => {
+    const next = !(currentState?.config?.readabilityCard);
+    callAction('update', { readabilityCard: next })
+      .then(() => setStatus(next ? '已开启护字卡片层（AI 回复卡片 + 深色代码胶囊）' : '已关闭护字卡片层', 'ok'));
+  };
+  $('btn-adaptive-mask').onclick = () => {
+    const next = !(currentState?.config?.adaptiveHighlightMask);
+    callAction('update', { adaptiveHighlightMask: next })
+      .then(() => setStatus(next ? '已开启局部高光压暗（仅压亮区，暗部无遮罩）' : '已关闭局部高光压暗', 'ok'));
+  };
+
+  // Dynamic Wallpaper & Ambient FX Controls
+  $('chk-motion-enabled').onchange = (e) => {
+    callAction('update', { motionEnabled: Boolean(e.target.checked) })
+      .then(() => setStatus(e.target.checked ? '已启用动态壁纸与动效' : '已暂停全部动态效果', 'ok'));
+  };
+  $('chk-pause-blur').onchange = (e) => {
+    callAction('update', { pauseOnBlur: Boolean(e.target.checked) })
+      .then(() => setStatus(e.target.checked ? '已开启窗口失焦自动休眠' : '已关闭窗口失焦休眠', 'ok'));
+  };
+  $('chk-eco-blur').onchange = (e) => {
+    callAction('update', { motionEcoBlur: Boolean(e.target.checked) })
+      .then(() => setStatus(e.target.checked ? '已开启节能降模糊模式' : '已使用完整毛玻璃模糊', 'ok'));
+  };
+  $('btn-video-toggle').onclick = () => {
+    const nextPaused = !(currentState?.config?.videoPaused);
+    callAction('update', { videoPaused: nextPaused })
+      .then(() => setStatus(nextPaused ? '视频壁纸已暂停' : '视频壁纸已恢复播放', 'ok'));
+  };
+  document.querySelectorAll('[data-vrate]').forEach(b => b.onclick = () => {
+    const rate = Number(b.dataset.vrate);
+    callAction('update', { videoPlaybackRate: rate })
+      .then(() => setStatus(`视频播放倍速: ${rate}x`, 'ok'));
+  });
+  document.querySelectorAll('[data-ambient]').forEach(b => b.onclick = () => {
+    const fx = b.dataset.ambient;
+    callAction('update', { ambientEffect: fx, motionEnabled: true })
+      .then(() => setStatus(`氛围动效已切换为: ${b.textContent}`, 'ok'));
+  });
+  let fxSliderTimer = null;
+  $('s-fx-int').oninput = () => {
+    $('v-fx-int').textContent = `${$('s-fx-int').value}%`;
+    clearTimeout(fxSliderTimer);
+    fxSliderTimer = setTimeout(() => {
+      callAction('update', { ambientIntensity: Number($('s-fx-int').value) })
+        .then(() => setStatus('氛围动效强度已同步', 'ok'));
+    }, 220);
+  };
+  document.querySelectorAll('[data-fps]').forEach(b => b.onclick = () => {
+    const fps = Number(b.dataset.fps);
+    callAction('update', { ambientFps: fps })
+      .then(() => setStatus(`氛围动效帧率上限: ${fps}fps`, 'ok'));
+  });
+
+  // Plugin GitHub Update UI
+  const renderUpdateInfo = (info) => {
+    if (!info) return;
+    const ver = info.localVersion || '1.0.0';
+    const commit = info.localCommit ? ` · ${info.localCommit}` : '';
+    const modeTag = info.isGitRepo ? 'Git 仓库' : '本地文件';
+    $('update-ver-badge').textContent = `v${ver}${commit}`;
+    $('update-meta').textContent = `仓库: ${info.repo || 'LeurDeLis/agy-wallpaper-studio'} (${info.branch || 'master'}) · ${modeTag}${info.isDirty ? ` · 本地有 ${info.dirtyCount} 项未提交改动` : ''}`;
+    if (info.proxyUrl !== undefined && document.activeElement !== $('proxy-input')) {
+      $('proxy-input').value = info.proxyUrl || '';
+    }
+    const chk = info.lastCheck || (info.checkedAt ? info : null);
+    const doBtn = $('btn-do-update');
+    if (chk && chk.checkedAt) {
+      if (chk.updateAvailable) {
+        doBtn.disabled = false;
+        const remoteTag = `v${chk.remoteVersion || ver}${chk.remoteCommit ? ` (${chk.remoteCommit})` : ''}`;
+        const note = chk.remoteCommitMsg ? `\n最新提交: ${chk.remoteCommitMsg}` : '';
+        const rel = chk.releaseNotes ? `\n更新说明: ${chk.releaseNotes}` : '';
+        $('update-detail').textContent = `发现新版本 ${remoteTag}（来源: ${chk.checkSource || 'GitHub'}）${note}${rel}`;
+        $('update-detail').style.color = 'var(--wp-ok)';
+      } else {
+        doBtn.disabled = true;
+        $('update-detail').textContent = `已是最新版本 (v${chk.remoteVersion || ver}${chk.remoteCommit ? ` · ${chk.remoteCommit}` : ''})`;
+        $('update-detail').style.color = '';
+      }
+    }
+  };
+
+  const loadUpdateStatus = async () => {
+    if (!isHttpBridge) return;
+    try {
+      const st = await httpApi('/api/update/status', 'GET');
+      renderUpdateInfo(st);
+    } catch (err) {
+      $('update-meta').textContent = `读取版本信息失败: ${err.message || err}`;
+    }
+  };
+
+  $('btn-check-update').onclick = async () => {
+    const proxyUrl = $('proxy-input').value.trim();
+    $('btn-check-update').disabled = true;
+    $('update-detail').textContent = '正在连接 GitHub 检查最新版本...';
+    $('update-detail').style.color = '';
+    setStatus('正在检查 GitHub 更新...');
+    try {
+      const res = isHttpBridge
+        ? await httpApi('/api/update/check', 'POST', { proxyUrl })
+        : await mcpTool('wallpaper_check_update', { action: 'check', proxyUrl });
+      renderUpdateInfo(res);
+      setStatus(res.updateAvailable ? `发现新版本 v${res.remoteVersion}` : '当前已是最新版本', 'ok');
+    } catch (err) {
+      $('update-detail').textContent = String(err.message || err);
+      $('update-detail').style.color = 'var(--wp-danger)';
+      setStatus(String(err.message || err), 'err');
+    } finally {
+      $('btn-check-update').disabled = false;
+    }
+  };
+
+  $('btn-do-update').onclick = async () => {
+    const proxyUrl = $('proxy-input').value.trim();
+    $('btn-do-update').disabled = true;
+    $('btn-check-update').disabled = true;
+    $('update-detail').textContent = '正在从 GitHub 拉取并执行本地更新...';
+    $('update-detail').style.color = '';
+    setStatus('正在从 GitHub 更新插件...');
+    try {
+      const res = isHttpBridge
+        ? await httpApi('/api/update/apply', 'POST', { proxyUrl })
+        : await mcpTool('wallpaper_check_update', { action: 'apply', proxyUrl });
+      $('update-detail').textContent = res.message || '更新完成，请关闭并重新打开面板以加载新版。';
+      $('update-detail').style.color = 'var(--wp-ok)';
+      setStatus(res.message || '更新完成', 'ok');
+      await loadUpdateStatus();
+    } catch (err) {
+      $('update-detail').textContent = String(err.message || err);
+      $('update-detail').style.color = 'var(--wp-danger)';
+      setStatus(String(err.message || err), 'err');
+      $('btn-do-update').disabled = false;
+    } finally {
+      $('btn-check-update').disabled = false;
+    }
   };
 
   // Boot
@@ -487,6 +740,7 @@
     if (isHttpBridge) {
       $('mode-badge').textContent = isSidecarMode ? '插件面板已就绪' : '本地桥接已连接';
       await callAction('state');
+      await loadUpdateStatus();
     } else if (isInIframe) {
       try {
         const init = await rpcCall('ui/initialize', {

@@ -8,9 +8,16 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { STUDIO_HTML_PATH } from './config-store.mjs';
+import {
+  checkForUpdate,
+  inspectLocalGitState,
+  performLocalUpdate,
+  readCachedUpdateState,
+  readLocalManifest,
+} from './updater.mjs';
 
 const MAX_JSON_BYTES = 36 * 1024 * 1024; // Allow single image upload up to ~25MB base64
 const LOOPBACK_ORIGIN_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+$/i;
@@ -95,15 +102,18 @@ export function createBridgeServer(controller, { port = 0, host = '127.0.0.1' } 
     const reqUrl = new URL(req.url || '/', `http://${host}:${boundPort || 1}`);
     const pathname = reqUrl.pathname;
 
-    // Serve standalone Studio Web UI (injects local token for zero-friction browser use)
+    // Serve standalone Studio Web UI (injects local token & saved accent color)
     if (req.method === 'GET' && (pathname === '/' || pathname === '/studio')) {
       if (!existsSync(STUDIO_HTML_PATH)) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('studio.html not found');
         return;
       }
+      const pal = controller.getEffectivePalette();
+      const bootAccent = /^#[0-9a-f]{6}$/i.test(String(pal?.accentHex || '')) ? pal.accentHex : '#f5af62';
       const html = readFileSync(STUDIO_HTML_PATH, 'utf8')
-        .replace('__BRIDGE_BOOT_JSON__', JSON.stringify({ url: boundUrl, token }));
+        .replace('__BRIDGE_BOOT_JSON__', JSON.stringify({ url: boundUrl, token }))
+        .replace('</head>', `<style id="wp-boot-accent">:root{--wp-accent:${bootAccent};}</style>\n</head>`);
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -116,10 +126,21 @@ export function createBridgeServer(controller, { port = 0, host = '127.0.0.1' } 
       return sendJson(res, 200, { ok: true, service: 'wallpaper-studio-bridge' }, origin);
     }
 
-    // Auth check for all /api/* routes
+    // Auth check for all /api/* routes (also allow subresources of /api/web-wallpaper/ loaded from same local bridge referer)
     if (pathname.startsWith('/api/')) {
       const provided = String(req.headers['x-agy-wallpaper-token'] || reqUrl.searchParams.get('t') || '');
-      if (!safeTokenEqual(provided, token)) {
+      let authorized = safeTokenEqual(provided, token);
+      if (!authorized && pathname.startsWith('/api/web-wallpaper/') && req.headers.referer) {
+        try {
+          const refUrl = new URL(String(req.headers.referer));
+          if (refUrl.origin === boundUrl && safeTokenEqual(refUrl.searchParams.get('t') || '', token)) {
+            authorized = true;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (!authorized) {
         return sendJson(res, 401, { ok: false, error: 'Unauthorized' }, origin);
       }
     }
@@ -129,14 +150,64 @@ export function createBridgeServer(controller, { port = 0, host = '127.0.0.1' } 
         const id = pathname === '/api/wallpaper'
           ? String(reqUrl.searchParams.get('id') || '').trim()
           : decodeURIComponent(pathname.slice('/api/wallpaper/'.length));
-        const file = controller.getWallpaperFile(id);
+        const preferPoster = reqUrl.searchParams.get('poster') === '1';
+        const meta = controller.getWallpaperFileMeta(id, { preferPoster });
+        const total = meta.size;
+        const rangeHeader = String(req.headers.range || '').trim();
+        const baseHeaders = {
+          'Content-Type': meta.mime,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-cache',
+          'Access-Control-Allow-Origin': origin || '*',
+        };
+        if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+          const [rawStart, rawEnd] = rangeHeader.slice(6).split('-');
+          let start = rawStart ? parseInt(rawStart, 10) : 0;
+          let end = rawEnd ? parseInt(rawEnd, 10) : total - 1;
+          if (!Number.isFinite(start) || start < 0) start = 0;
+          if (!Number.isFinite(end) || end >= total) end = total - 1;
+          if (start > end || start >= total) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+            res.end();
+            return;
+          }
+          const chunkSize = end - start + 1;
+          res.writeHead(206, {
+            ...baseHeaders,
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Content-Length': String(chunkSize),
+          });
+          createReadStream(meta.path, { start, end }).pipe(res);
+          return;
+        }
         res.writeHead(200, {
-          'Content-Type': file.mime,
+          ...baseHeaders,
+          'Content-Length': String(total),
+        });
+        createReadStream(meta.path).pipe(res);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/web-wallpaper/')) {
+        const rest = pathname.slice('/api/web-wallpaper/'.length);
+        const slashIdx = rest.indexOf('/');
+        const id = decodeURIComponent(slashIdx === -1 ? rest : rest.slice(0, slashIdx));
+        const relPath = slashIdx === -1 ? '' : decodeURIComponent(rest.slice(slashIdx + 1));
+        const meta = controller.getWebWallpaperFile(id, relPath);
+        res.writeHead(200, {
+          'Content-Type': meta.mime,
+          'Content-Length': String(meta.size),
           'Cache-Control': 'no-cache',
           'Access-Control-Allow-Origin': origin || '*',
         });
-        res.end(file.buffer);
+        createReadStream(meta.path).pipe(res);
         return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/scan-workshop') {
+        const body = await readJsonBody(req);
+        const items = controller.scanWorkshop(String(body.path || '').trim());
+        return sendJson(res, 200, { ok: true, items }, origin);
       }
 
       if (req.method === 'GET' && pathname === '/api/state') {
@@ -214,6 +285,66 @@ export function createBridgeServer(controller, { port = 0, host = '127.0.0.1' } 
         return sendJson(res, 200, { ...result, state: controller.getStateSummary() }, origin);
       }
 
+      if (req.method === 'GET' && pathname === '/api/update/status') {
+        const manifest = readLocalManifest();
+        const gitState = await inspectLocalGitState();
+        const cached = readCachedUpdateState(controller.dataDir);
+        const cfg = controller.getConfig();
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            localVersion: manifest.version,
+            repo: manifest.repo.slug,
+            repoUrl: manifest.repo.httpsUrl,
+            isGitRepo: gitState.isGitRepo,
+            branch: gitState.branch || 'master',
+            localCommit: gitState.commit,
+            isDirty: gitState.dirty,
+            dirtyCount: gitState.dirtyCount,
+            proxyUrl: cfg.updateProxyUrl || '',
+            lastCheck: cached,
+          },
+          origin
+        );
+      }
+
+      if (req.method === 'POST' && pathname === '/api/update/check') {
+        const body = await readJsonBody(req);
+        const cfg = controller.getConfig();
+        const proxyUrl = body.proxyUrl !== undefined ? String(body.proxyUrl).trim() : (cfg.updateProxyUrl || '');
+        if (body.proxyUrl !== undefined) {
+          await controller.updateSettings({ updateProxyUrl: proxyUrl }, { push: false });
+        }
+        const result = await checkForUpdate({
+          dataDir: controller.dataDir,
+          repoUrl: body.repo || '',
+          proxyUrl,
+          branch: body.branch || '',
+        });
+        return sendJson(res, 200, result, origin);
+      }
+
+      if (req.method === 'POST' && pathname === '/api/update/apply') {
+        const body = await readJsonBody(req);
+        const cfg = controller.getConfig();
+        const proxyUrl = body.proxyUrl !== undefined ? String(body.proxyUrl).trim() : (cfg.updateProxyUrl || '');
+        if (body.proxyUrl !== undefined) {
+          await controller.updateSettings({ updateProxyUrl: proxyUrl }, { push: false });
+        }
+        const result = await performLocalUpdate({
+          dataDir: controller.dataDir,
+          repoUrl: body.repo || '',
+          proxyUrl,
+          branch: body.branch || '',
+        });
+        if (result.updated) {
+          await controller.applyToAllWindows(null, { save: false }).catch(() => {});
+        }
+        return sendJson(res, 200, result, origin);
+      }
+
       return sendJson(res, 404, { ok: false, error: `Not found: ${pathname}` }, origin);
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: String(err?.message || err) }, origin);
@@ -240,7 +371,12 @@ export function createBridgeServer(controller, { port = 0, host = '127.0.0.1' } 
       if (!server) return;
       const srv = server;
       server = null;
-      await new Promise((resolve) => srv.close(() => resolve()));
+      await new Promise((resolve) => {
+        srv.close(() => resolve());
+        if (typeof srv.closeAllConnections === 'function') {
+          srv.closeAllConnections();
+        }
+      });
     },
   };
 }

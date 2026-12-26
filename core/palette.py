@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import colorsys
+import math
 import os
 import re
 import struct
@@ -44,22 +45,20 @@ def analyze_wallpaper(image_path: str) -> dict:
     center_luma = region_stats(0.24, 0.15, 0.78, 0.85)
     bottom_left_luma = region_stats(0.0, 0.65, 0.18, 1.0)
 
-    # Extract vibrant accent hue via saturation-weighted histogram
-    best_weight = -1.0
-    accent_sum = [0.0, 0.0, 0.0]
-    weight_sum = 0.0
+    # Extract dominant vibrant accent hue via 36-bin circular hue histogram
+    bins = [0.0] * 36
+    sat_sums = [0.0] * 36
     dark_sum = [0.0, 0.0, 0.0]
     dark_w = 0.0
 
     for r, g, b in pixels:
         rf, gf, bf = r / 255.0, g / 255.0, b / 255.0
         h_val, s_val, v_val = colorsys.rgb_to_hsv(rf, gf, bf)
-        if 0.25 < v_val < 0.96 and s_val > 0.22:
-            w = (s_val ** 1.6) * (0.5 + v_val)
-            accent_sum[0] += r * w
-            accent_sum[1] += g * w
-            accent_sum[2] += b * w
-            weight_sum += w
+        if 0.22 < v_val < 0.98 and s_val > 0.24:
+            w = (s_val ** 1.8) * (0.35 + v_val)
+            idx = int(h_val * 36) % 36
+            bins[idx] += w
+            sat_sums[idx] += s_val * w
         if v_val < 0.42:
             dw = 0.45 - v_val
             dark_sum[0] += r * dw
@@ -67,27 +66,44 @@ def analyze_wallpaper(image_path: str) -> dict:
             dark_sum[2] += b * dw
             dark_w += dw
 
-    if weight_sum > 0:
-        ar, ag, ab = (c / weight_sum for c in accent_sum)
-        ah, asat, _ = colorsys.rgb_to_hsv(ar / 255.0, ag / 255.0, ab / 255.0)
-        # Keep warm red-orange artwork accents closer to warm amber gold for clean metallic hairlines
-        if ah < 0.08 or ah > 0.94:
-            ah = 0.088
-        lr, lg, lb = colorsys.hsv_to_rgb(ah, min(0.60, max(0.38, asat)), 0.96)
+    total_bin_w = sum(bins)
+    if total_bin_w > 0:
+        smooth = [bins[(i - 1) % 36] * 0.25 + bins[i] + bins[(i + 1) % 36] * 0.25 for i in range(36)]
+        best = max(range(36), key=lambda i: smooth[i])
+        sx = sy = sw = ssum = 0.0
+        for d in (-1, 0, 1):
+            i = (best + d) % 36
+            ang = ((i + 0.5) / 36.0) * 2.0 * math.pi
+            w = bins[i]
+            sx += math.cos(ang) * w
+            sy += math.sin(ang) * w
+            sw += w
+            ssum += sat_sums[i]
+        ah = (math.atan2(sy, sx) / (2.0 * math.pi)) % 1.0 if sw > 0 else 0.088
+        asat = (ssum / sw) if sw > 0 else 0.50
+        out_sat = min(0.68, max(0.42, asat * 0.85))
+        lr, lg, lb = colorsys.hsv_to_rgb(ah, out_sat, 0.96)
         accent_rgb = _clamp_rgb(lr * 255, lg * 255, lb * 255)
     else:
+        ah = 0.088
         accent_rgb = (243, 180, 118)
 
     if dark_w > 0:
         dr, dg, db = (c / dark_w for c in dark_sum)
         dh, dsat, _ = colorsys.rgb_to_hsv(dr / 255.0, dg / 255.0, db / 255.0)
-        b_r, b_g, b_b = colorsys.hsv_to_rgb(dh, min(0.65, max(0.35, dsat)), 0.085)
+        # When dark regions are near-achromatic (pure black/charcoal), harmonize glass tint with accent hue
+        if dsat < 0.22:
+            dh = ah
+            dsat = 0.38
+        b_r, b_g, b_b = colorsys.hsv_to_rgb(dh, min(0.62, max(0.32, dsat)), 0.085)
         base_dark = _clamp_rgb(b_r * 255, b_g * 255, b_b * 255)
-        u_r, u_g, u_b = colorsys.hsv_to_rgb(dh, min(0.70, max(0.42, dsat)), 0.30)
+        u_r, u_g, u_b = colorsys.hsv_to_rgb(dh, min(0.68, max(0.40, dsat)), 0.30)
         user_rgb = _clamp_rgb(u_r * 255, u_g * 255, u_b * 255)
     else:
-        base_dark = (18, 10, 6)
-        user_rgb = (78, 46, 24)
+        b_r, b_g, b_b = colorsys.hsv_to_rgb(ah, 0.42, 0.085)
+        base_dark = _clamp_rgb(b_r * 255, b_g * 255, b_b * 255)
+        u_r, u_g, u_b = colorsys.hsv_to_rgb(ah, 0.48, 0.30)
+        user_rgb = _clamp_rgb(u_r * 255, u_g * 255, u_b * 255)
 
     # Recommend dim based on center brightness (preserve default 0 when user prefers bright)
     rec_dim = 0 if center_luma < 0.55 else 12
@@ -102,6 +118,7 @@ def analyze_wallpaper(image_path: str) -> dict:
         "baseDarkRgb": f"{base_dark[0]}, {base_dark[1]}, {base_dark[2]}",
         "userRgb": f"{user_rgb[0]}, {user_rgb[1]}, {user_rgb[2]}",
         "recommendedDim": rec_dim,
+        "paletteVersion": 2,
     }
 
 

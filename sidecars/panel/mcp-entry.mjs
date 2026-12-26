@@ -14,6 +14,7 @@ import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ensureDataDirs, readJsonFile, resolveDataDir, STUDIO_HTML_PATH } from './backend/config-store.mjs';
 import { WallpaperController } from './backend/controller.mjs';
+import { checkForUpdate, performLocalUpdate } from './backend/updater.mjs';
 
 const PANEL_DIR = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_MANIFEST_PATH = join(dirname(dirname(PANEL_DIR)), 'plugin.json');
@@ -86,25 +87,38 @@ export function getToolsList() {
           action: { type: 'string', enum: ['apply', 'restore'], description: 'Defaults to "apply".' },
           preset: { type: 'string', enum: ['v1', 'v2', 'v3'] },
           alpha: { type: 'number', description: 'Bubble opacity percentage (5-95).' },
-          brightness: { type: 'number', description: 'Wallpaper brightness percentage (70-140).' },
-          dim: { type: 'number', description: 'Background dim percentage (0-60).' },
+          wallpaperBlur: { type: 'number', description: 'Background wallpaper Gaussian blur radius in pixels (0-24).' },
+          dim: { type: 'number', description: 'Background dim overlay percentage (0-60).' },
+          readabilityCard: { type: 'boolean', description: 'Scheme 1: enable frosted glass readability card on AI replies and high-contrast pills on inline code/file links.' },
+          adaptiveHighlightMask: { type: 'boolean', description: 'Scheme 3: enable 20x12 local adaptive luminance mask that darkens only bright wallpaper areas.' },
+          brightness: { type: 'number', description: 'Legacy wallpaper brightness percentage (70-140).' },
+          motionEnabled: { type: 'boolean', description: 'Enable or pause video wallpaper and ambient motion.' },
+          videoPaused: { type: 'boolean', description: 'Pause or resume video wallpaper playback.' },
+          videoPlaybackRate: { type: 'number', description: 'Video playback speed (0.25-2.0).' },
+          pauseOnBlur: { type: 'boolean', description: 'Automatically pause video/ambient motion when window loses focus.' },
+          motionEcoBlur: { type: 'boolean', description: 'Reduce backdrop blur radius while motion is active to save GPU.' },
+          ambientEffect: { type: 'string', enum: ['none', 'breathe', 'particles', 'petals', 'aurora'], description: 'Theme-linked Canvas ambient motion effect for static/Scene wallpapers.' },
+          ambientIntensity: { type: 'number', description: 'Ambient effect intensity (15-100).' },
+          ambientFps: { type: 'number', enum: [24, 30, 60], description: 'Ambient effect FPS cap.' },
+        },
+      },
+    },
+    {
+      name: 'wallpaper_check_update',
+      description: 'Check GitHub for a newer version of Wallpaper Studio, or optionally perform a local update (action: "check" | "apply").',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['check', 'apply'], description: 'Defaults to "check".' },
+          proxyUrl: { type: 'string', description: 'Optional HTTP proxy URL such as http://127.0.0.1:7897.' },
         },
       },
     },
     {
       name: 'wallpaper_open_studio',
-      title: 'Wallpaper Studio',
-      description: 'Open the interactive Wallpaper Studio control panel to upload a single image, paste a wallpaper path, pull desktop wallpaper, customize theme color, and tweak presets.',
+      title: 'Wallpaper Studio Status',
+      description: 'Return current Wallpaper Studio status and local panel link. (The sidecar panel itself is registered via sidecar.json so the "+" menu shows only one entry.)',
       inputSchema: { type: 'object', properties: {} },
-      _meta: {
-        ui: { resourceUri: STUDIO_RESOURCE_URI },
-        'com.google.antigravity/ui': {
-          entrypoints: [
-            { type: 'aux_pane', title: 'Wallpaper Studio' },
-            { type: 'global', title: 'Wallpaper Studio' },
-          ],
-        },
-      },
     },
     {
       name: 'wallpaper_upload_image',
@@ -286,8 +300,19 @@ async function startServer() {
       const patch = {};
       if (args.preset) patch.preset = args.preset;
       if (args.alpha !== undefined) patch.alpha = args.alpha;
+      if (args.wallpaperBlur !== undefined) patch.wallpaperBlur = args.wallpaperBlur;
+      if (args.readabilityCard !== undefined) patch.readabilityCard = Boolean(args.readabilityCard);
+      if (args.adaptiveHighlightMask !== undefined) patch.adaptiveHighlightMask = Boolean(args.adaptiveHighlightMask);
       if (args.brightness !== undefined) patch.brightness = args.brightness;
       if (args.dim !== undefined) patch.dim = args.dim;
+      if (args.motionEnabled !== undefined) patch.motionEnabled = Boolean(args.motionEnabled);
+      if (args.videoPaused !== undefined) patch.videoPaused = Boolean(args.videoPaused);
+      if (args.videoPlaybackRate !== undefined) patch.videoPlaybackRate = Number(args.videoPlaybackRate);
+      if (args.pauseOnBlur !== undefined) patch.pauseOnBlur = Boolean(args.pauseOnBlur);
+      if (args.motionEcoBlur !== undefined) patch.motionEcoBlur = Boolean(args.motionEcoBlur);
+      if (args.ambientEffect !== undefined) patch.ambientEffect = String(args.ambientEffect);
+      if (args.ambientIntensity !== undefined) patch.ambientIntensity = Number(args.ambientIntensity);
+      if (args.ambientFps !== undefined) patch.ambientFps = Number(args.ambientFps);
       const hasPatch = Object.keys(patch).length > 0;
       const res = await callDaemonOrFallback(
         dataDir,
@@ -301,6 +326,26 @@ async function startServer() {
         content: [{ type: 'text', text: `已应用壁纸主题（${String(st.config?.preset || 'v2').toUpperCase()}，浓度 ${st.config?.alpha}%）` }],
         structuredContent: st,
       };
+    }
+
+    if (name === 'wallpaper_check_update') {
+      const action = String(args.action || 'check').toLowerCase();
+      const proxyUrl = args.proxyUrl !== undefined ? String(args.proxyUrl).trim() : (controller.getConfig().updateProxyUrl || '');
+      if (action === 'apply') {
+        const res = await performLocalUpdate({ dataDir, proxyUrl });
+        if (res.updated) {
+          await controller.applyToAllWindows(null, { save: false }).catch(() => {});
+        }
+        return {
+          content: [{ type: 'text', text: res.message || (res.updated ? `已更新至 v${res.newVersion}` : '当前已是最新版本') }],
+          structuredContent: res,
+        };
+      }
+      const res = await checkForUpdate({ dataDir, proxyUrl });
+      const msg = res.updateAvailable
+        ? `发现新版本：本地 v${res.localVersion}${res.localCommit ? ` (${res.localCommit})` : ''} -> GitHub v${res.remoteVersion}${res.remoteCommit ? ` (${res.remoteCommit})` : ''}${res.remoteCommitMsg ? ` · ${res.remoteCommitMsg}` : ''}`
+        : `当前已是最新版本：v${res.localVersion}${res.localCommit ? ` (${res.localCommit})` : ''}（仓库 ${res.repo}）`;
+      return { content: [{ type: 'text', text: msg }], structuredContent: res };
     }
 
     if (name === 'wallpaper_upload_image') {

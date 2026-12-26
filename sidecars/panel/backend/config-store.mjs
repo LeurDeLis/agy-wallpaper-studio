@@ -15,23 +15,47 @@ export const RUNTIME_JS_PATH = join(PLUGIN_ROOT, 'core', 'theme_runtime.js');
 export const STUDIO_HTML_PATH = join(PANEL_DIR, 'studio.html');
 export const DEFAULT_WALLPAPER_ID = 'empress-of-grace.jpg';
 
+export const BUILTIN_WALLPAPER_META = {
+  'empress-of-grace.jpg': { label: '凤冠美人 (默认)', order: 1, defaultAmbientEffect: 'petals' },
+  'elaina-night.mp4': { label: '伊蕾娜 · 闲憩微息', order: 2, defaultAmbientEffect: 'none' },
+  'gta-vice-city.mp4': { label: 'GTA VI · 罪恶都市夜景', order: 3, defaultAmbientEffect: 'none' },
+  'resonance.jpg': { label: '共振 · 暗红光影', order: 4, defaultAmbientEffect: 'aurora' },
+  'ningyao-jianlai.mp4': { label: '剑来 · 宁姚', order: 5, defaultAmbientEffect: 'none' },
+  'yunxi-planet.jpg': { label: '完美世界 · 云曦星球', order: 6, defaultAmbientEffect: 'particles' },
+  'shenhe-starry.jpg': { label: '星河入梦 · 申鹤', order: 7, defaultAmbientEffect: 'particles' },
+  'xianni-rumo.jpg': { label: '仙逆 · 入魔', order: 8, defaultAmbientEffect: 'aurora' },
+  'garo.jpg': { label: '伽罗 · 金箔竹影', order: 9, defaultAmbientEffect: 'petals' },
+};
+
 export const PRESET_DEFAULTS = {
-  v1: { label: 'V1 · 金镜留白（侧移避颜）', short: 'V1', alpha: 76, dim: 0, brightness: 102 },
-  v2: { label: 'V2 · 琥珀浮窗（亮透居中）', short: 'V2', alpha: 18, dim: 0, brightness: 106 },
-  v3: { label: 'V3 · 玄茶玉金（护眼对比）', short: 'V3', alpha: 86, dim: 6, brightness: 96 },
+  v1: { label: 'V1 · 金镜留白（侧移避颜）', short: 'V1', alpha: 76, wallpaperBlur: 0, dim: 0, brightness: 100 },
+  v2: { label: 'V2 · 琥珀浮窗（亮透居中）', short: 'V2', alpha: 18, wallpaperBlur: 0, dim: 0, brightness: 100 },
+  v3: { label: 'V3 · 玄茶玉金（护眼对比）', short: 'V3', alpha: 86, wallpaperBlur: 4, dim: 10, brightness: 100 },
 };
 
 export const DEFAULT_CONFIG = {
   enabled: true,
   preset: 'v2',
   alpha: 18,
+  wallpaperBlur: 0,
   dim: 0,
-  brightness: 106,
+  brightness: 100,
+  readabilityCard: false,
+  adaptiveHighlightMask: false,
   adaptiveTint: true,
   accentMode: 'auto', // 'auto' | 'custom'
   customAccentHex: '#f5af62',
   showHud: false,
   hudCollapsed: false,
+  motionEnabled: true,
+  videoPaused: false,
+  videoPlaybackRate: 1,
+  pauseOnBlur: true,
+  motionEcoBlur: true,
+  ambientEffect: 'petals', // 'none' | 'breathe' | 'particles' | 'petals' | 'aurora'
+  ambientIntensity: 55,
+  ambientFps: 30,
+  updateProxyUrl: '',
   wallpaper: DEFAULT_WALLPAPER_ID,
   wallpaperSource: {
     type: 'builtin',
@@ -89,10 +113,18 @@ export function writeJsonFile(filePath, data) {
   writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
+const ALLOWED_MEDIA_EXTS = new Set([
+  '.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.avif',
+  '.mp4', '.webm', '.mov', '.m4v', '.mkv',
+  '.web',
+]);
+const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.mkv']);
+const VALID_AMBIENT_EFFECTS = new Set(['none', 'breathe', 'particles', 'petals', 'aurora']);
+
 export function sanitizeWallpaperId(rawName, fallbackExt = '.jpg') {
   const base = basename(String(rawName || 'wallpaper'));
   const extRaw = extname(base).toLowerCase();
-  const ext = ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'].includes(extRaw) ? extRaw : fallbackExt;
+  const ext = ALLOWED_MEDIA_EXTS.has(extRaw) ? extRaw : fallbackExt;
   const stemRaw = extRaw ? base.slice(0, -extRaw.length) : base;
   const safeStem = stemRaw.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fff]+/g, '_').replace(/^_+|_+$/g, '') || 'wallpaper';
   return `${safeStem}${ext}`;
@@ -125,9 +157,21 @@ export function loadConfig(dataDir = resolveDataDir()) {
   }
   if (!PRESET_DEFAULTS[merged.preset]) merged.preset = 'v2';
   merged.alpha = clampNumber(merged.alpha, 5, 95, 18);
+  merged.wallpaperBlur = clampNumber(merged.wallpaperBlur, 0, 24, 0);
   merged.dim = clampNumber(merged.dim, 0, 60, 0);
-  merged.brightness = clampNumber(merged.brightness, 70, 140, 106);
+  merged.brightness = clampNumber(merged.brightness, 70, 140, 100);
+  merged.readabilityCard = Boolean(merged.readabilityCard);
+  merged.adaptiveHighlightMask = Boolean(merged.adaptiveHighlightMask);
   merged.accentMode = merged.accentMode === 'custom' ? 'custom' : 'auto';
+  merged.motionEnabled = merged.motionEnabled !== false;
+  merged.videoPaused = Boolean(merged.videoPaused);
+  const rate = Number(merged.videoPlaybackRate);
+  merged.videoPlaybackRate = Number.isFinite(rate) ? Math.max(0.25, Math.min(2.0, Math.round(rate * 100) / 100)) : 1;
+  merged.pauseOnBlur = merged.pauseOnBlur !== false;
+  merged.motionEcoBlur = merged.motionEcoBlur !== false;
+  merged.ambientEffect = VALID_AMBIENT_EFFECTS.has(merged.ambientEffect) ? merged.ambientEffect : 'none';
+  merged.ambientIntensity = clampNumber(merged.ambientIntensity, 15, 100, 55);
+  merged.ambientFps = [24, 30, 60].includes(Number(merged.ambientFps)) ? Number(merged.ambientFps) : 30;
   return merged;
 }
 
@@ -178,9 +222,9 @@ export function listWallpapers(dataDir = resolveDataDir()) {
     if (!existsSync(dir)) return;
     for (const fn of readdirSync(dir).sort()) {
       const low = fn.toLowerCase();
-      if (!low.endsWith('.jpg') && !low.endsWith('.jpeg') && !low.endsWith('.png') && !low.endsWith('.webp') && !low.endsWith('.bmp') && !low.endsWith('.gif')) {
-        continue;
-      }
+      if (low.startsWith('.poster_')) continue; // Hide internal video poster thumbnails
+      const ext = extname(low);
+      if (!ALLOWED_MEDIA_EXTS.has(ext)) continue;
       if (seen.has(fn)) continue;
       const full = join(dir, fn);
       let size = 0;
@@ -195,11 +239,20 @@ export function listWallpapers(dataDir = resolveDataDir()) {
       }
       seen.add(fn);
       const meta = lib[fn] || {};
+      const builtinInfo = BUILTIN_WALLPAPER_META[fn] || null;
+      const stem = fn.replace(/\.[^.]+$/, '');
+      const autoPoster = `.poster_${stem}.jpg`;
+      const resolvedPosterId = meta.posterId || (existsSync(join(dir, autoPoster)) ? autoPoster : '');
       items.push({
         id: fn,
-        name: meta.label || (fn === DEFAULT_WALLPAPER_ID ? '凤冠美人 (默认)' : fn),
+        name: meta.label || builtinInfo?.label || (fn === DEFAULT_WALLPAPER_ID ? '凤冠美人 (默认)' : fn),
         path: full,
-        builtin: builtin || fn === DEFAULT_WALLPAPER_ID,
+        builtin: builtin || Boolean(builtinInfo),
+        order: builtinInfo?.order ?? 999,
+        defaultAmbientEffect: builtinInfo?.defaultAmbientEffect || '',
+        mediaType: meta.mediaType || (VIDEO_EXTS.has(ext) ? 'video' : 'image'),
+        posterId: resolvedPosterId,
+        codec: meta.codec || (VIDEO_EXTS.has(ext) ? 'mp4' : ext.slice(1)),
         sourceType: meta.sourceType || (builtin ? 'builtin' : 'local'),
         originPath: meta.originPath || '',
         palette: meta.palette || null,
@@ -210,7 +263,43 @@ export function listWallpapers(dataDir = resolveDataDir()) {
   };
 
   pushFromDir(BUILTIN_WALLPAPERS_DIR, true);
+  items.sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
   pushFromDir(wallpapersDir, false);
+
+  // Also include zero-copy external video/web references saved in library.json
+  for (const [id, meta] of Object.entries(lib)) {
+    if (seen.has(id) || !meta || !meta.externalPath) continue;
+    if (!existsSync(meta.externalPath)) continue;
+    let size = 0;
+    let mtime = 0;
+    try {
+      const st = statSync(meta.externalPath);
+      if (meta.mediaType !== 'web' && !st.isFile()) continue;
+      if (meta.mediaType === 'web' && !st.isDirectory()) continue;
+      size = st.isFile() ? st.size : 0;
+      mtime = st.mtimeMs;
+    } catch {
+      continue;
+    }
+    seen.add(id);
+    items.push({
+      id,
+      name: meta.label || id,
+      path: meta.externalPath,
+      builtin: false,
+      external: true,
+      mediaType: meta.mediaType || (VIDEO_EXTS.has(extname(id).toLowerCase()) ? 'video' : 'image'),
+      entryFile: meta.entryFile || '',
+      posterId: meta.posterId || '',
+      codec: meta.codec || '',
+      sourceType: meta.sourceType || 'we-video',
+      originPath: meta.originPath || meta.externalPath,
+      palette: meta.palette || null,
+      size,
+      mtime,
+    });
+  }
+
   return items;
 }
 
@@ -225,9 +314,14 @@ export function resolveWallpaperPath(idOrPath, dataDir = resolveDataDir()) {
   }
   const { wallpapersDir } = ensureDataDirs(dataDir);
   if (text) {
-    const inData = join(wallpapersDir, basename(text));
+    const safeBase = basename(text);
+    const lib = loadLibrary(dataDir);
+    if (lib[safeBase]?.externalPath && existsSync(lib[safeBase].externalPath)) {
+      return resolve(lib[safeBase].externalPath);
+    }
+    const inData = join(wallpapersDir, safeBase);
     if (existsSync(inData)) return resolve(inData);
-    const inBuiltin = join(BUILTIN_WALLPAPERS_DIR, basename(text));
+    const inBuiltin = join(BUILTIN_WALLPAPERS_DIR, safeBase);
     if (existsSync(inBuiltin)) return resolve(inBuiltin);
   }
   const defaultPath = join(BUILTIN_WALLPAPERS_DIR, DEFAULT_WALLPAPER_ID);
@@ -235,6 +329,19 @@ export function resolveWallpaperPath(idOrPath, dataDir = resolveDataDir()) {
   const items = listWallpapers(dataDir);
   if (items.length > 0) return items[0].path;
   throw new Error(`找不到壁纸文件: ${idOrPath}`);
+}
+
+export function registerExternalWallpaper(suggestedName, externalPath, meta = {}, dataDir = resolveDataDir()) {
+  const id = sanitizeWallpaperId(suggestedName || basename(externalPath), extname(externalPath).toLowerCase() || '.mp4');
+  saveLibraryMeta(
+    id,
+    {
+      ...meta,
+      externalPath: resolve(externalPath),
+    },
+    dataDir
+  );
+  return { id, path: resolve(externalPath) };
 }
 
 export function storeWallpaperBytes(targetName, buffer, meta = {}, dataDir = resolveDataDir()) {
@@ -259,15 +366,32 @@ export function copyWallpaperIntoLibrary(sourcePath, preferredName = '', meta = 
 
 export function deleteWallpaper(id, dataDir = resolveDataDir()) {
   const safeId = basename(String(id || ''));
-  if (!safeId || safeId === DEFAULT_WALLPAPER_ID) return false;
+  if (!safeId || safeId === DEFAULT_WALLPAPER_ID || Object.prototype.hasOwnProperty.call(BUILTIN_WALLPAPER_META, safeId)) {
+    return false;
+  }
   const { wallpapersDir } = ensureDataDirs(dataDir);
-  const target = join(wallpapersDir, safeId);
-  if (existsSync(target)) {
-    unlinkSync(target);
+  const lib = loadLibrary(dataDir);
+  const meta = lib[safeId];
+  let removed = false;
+  // Clean up any generated poster file
+  if (meta?.posterId) {
+    const pFile = join(wallpapersDir, basename(meta.posterId));
+    if (existsSync(pFile)) {
+      try { unlinkSync(pFile); } catch { /* ignore */ }
+    }
+  }
+  // Never delete user's external source file — only remove library reference
+  if (meta?.externalPath) {
     removeLibraryMeta(safeId, dataDir);
     return true;
   }
-  return false;
+  const target = join(wallpapersDir, safeId);
+  if (existsSync(target)) {
+    unlinkSync(target);
+    removed = true;
+  }
+  removeLibraryMeta(safeId, dataDir);
+  return removed;
 }
 
 export function clampNumber(val, min, max, fallback) {

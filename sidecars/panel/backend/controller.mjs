@@ -2,16 +2,20 @@
  * @fileoverview 壁纸插件统一业务控制器 (`controller.mjs`)。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, extname, join, normalize, resolve } from 'node:path';
 import {
+  BUILTIN_WALLPAPERS_DIR,
   DEFAULT_WALLPAPER_ID,
   PRESET_DEFAULTS,
   clampNumber,
   copyWallpaperIntoLibrary,
   deleteWallpaper,
+  ensureDataDirs,
   listWallpapers,
   loadConfig,
+  loadLibrary,
+  registerExternalWallpaper,
   removeLibraryMeta,
   resolveDataDir,
   resolveWallpaperPath,
@@ -22,21 +26,36 @@ import {
 import {
   analyzeWallpaperImage,
   derivePaletteFromAccent,
+  extractVideoPosterImage,
   normalizePalette,
   parseColorInput,
   resolveEffectivePalette,
   rgbToHex,
 } from './color-palette.mjs';
-import { detectDesktopWallpapers, resolveWallpaperInput } from './wallpaper-source.mjs';
+import { detectDesktopWallpapers, isVideoExt, resolveWallpaperInput, scanWorkshopDirectory } from './wallpaper-source.mjs';
 import { evaluateAll } from './cdp-client.mjs';
 import { buildInjectionScript } from './runtime-builder.mjs';
 
-function mimeForPath(filePath) {
+export function mimeForPath(filePath) {
   const ext = extname(filePath).toLowerCase();
   if (ext === '.png') return 'image/png';
   if (ext === '.webp') return 'image/webp';
   if (ext === '.bmp') return 'image/bmp';
   if (ext === '.gif') return 'image/gif';
+  if (ext === '.avif') return 'image/avif';
+  if (ext === '.mp4' || ext === '.m4v') return 'video/mp4';
+  if (ext === '.webm') return 'video/webm';
+  if (ext === '.mov') return 'video/quicktime';
+  if (ext === '.mkv') return 'video/x-matroska';
+  if (ext === '.html' || ext === '.htm') return 'text/html; charset=utf-8';
+  if (ext === '.js' || ext === '.mjs') return 'application/javascript; charset=utf-8';
+  if (ext === '.css') return 'text/css; charset=utf-8';
+  if (ext === '.json') return 'application/json; charset=utf-8';
+  if (ext === '.svg') return 'image/svg+xml';
+  if (ext === '.wasm') return 'application/wasm';
+  if (ext === '.woff2') return 'font/woff2';
+  if (ext === '.woff') return 'font/woff';
+  if (ext === '.ttf') return 'font/ttf';
   return 'image/jpeg';
 }
 
@@ -67,6 +86,9 @@ export class WallpaperController {
       id: item.id,
       name: item.name,
       builtin: item.builtin,
+      mediaType: item.mediaType || 'image',
+      posterId: item.posterId || '',
+      codec: item.codec || '',
       sourceType: item.sourceType,
       originPath: item.originPath,
       palette: item.palette,
@@ -83,7 +105,28 @@ export class WallpaperController {
     };
   }
 
-  getWallpaperFile(id) {
+  getWallpaperFileMeta(id, { preferPoster = false } = {}) {
+    const safeId = basename(String(id || ''));
+    const { wallpapersDir } = ensureDataDirs(this.dataDir);
+    if (preferPoster) {
+      const lib = loadLibrary(this.dataDir);
+      const stem = safeId.replace(/\.[^.]+$/, '');
+      const candidatePosterNames = [lib[safeId]?.posterId, `.poster_${stem}.jpg`, `.poster_${stem}.png`].filter(Boolean);
+      for (const pName of candidatePosterNames) {
+        const cleanName = basename(pName);
+        for (const dir of [wallpapersDir, BUILTIN_WALLPAPERS_DIR]) {
+          const posterPath = join(dir, cleanName);
+          if (existsSync(posterPath)) {
+            return {
+              path: posterPath,
+              mime: mimeForPath(posterPath),
+              size: statSync(posterPath).size,
+              isPoster: true,
+            };
+          }
+        }
+      }
+    }
     const path = resolveWallpaperPath(id, this.dataDir);
     if (!existsSync(path)) {
       throw new Error(`找不到壁纸文件: ${id}`);
@@ -91,12 +134,77 @@ export class WallpaperController {
     return {
       path,
       mime: mimeForPath(path),
-      buffer: readFileSync(path),
+      size: statSync(path).size,
+      isPoster: false,
     };
   }
 
-  async _analyzeAndCachePalette(wallpaperId, wallpaperPath) {
-    const palette = await analyzeWallpaperImage(wallpaperPath);
+  getWallpaperFile(id, opts = {}) {
+    const meta = this.getWallpaperFileMeta(id, opts);
+    return {
+      ...meta,
+      buffer: readFileSync(meta.path),
+    };
+  }
+
+  async _ensureVideoPoster(wallpaperId, videoPath, providedPosterPath = '') {
+    const { wallpapersDir } = ensureDataDirs(this.dataDir);
+    const stem = wallpaperId.replace(/\.[^.]+$/, '');
+    // Prefer extracting a crisp full-aspect frame from the video itself via cv2, then fallback to preview.*
+    const posterId = `.poster_${stem}.jpg`;
+    const posterPath = join(wallpapersDir, posterId);
+    const extracted = await extractVideoPosterImage(videoPath, posterPath);
+    if (extracted && existsSync(posterPath)) {
+      return { posterId, posterPath };
+    }
+    if (providedPosterPath && existsSync(providedPosterPath)) {
+      const ext = extname(providedPosterPath).toLowerCase() || '.jpg';
+      const fallbackId = `.poster_${stem}${ext}`;
+      const fallbackPath = join(wallpapersDir, fallbackId);
+      copyFileSync(providedPosterPath, fallbackPath);
+      return { posterId: fallbackId, posterPath: fallbackPath };
+    }
+    return { posterId: '', posterPath: '' };
+  }
+
+  getWebWallpaperFile(id, relPath = '') {
+    const safeId = basename(String(id || ''));
+    const lib = loadLibrary(this.dataDir);
+    const meta = lib[safeId];
+    if (!meta || meta.mediaType !== 'web' || !meta.externalPath || !existsSync(meta.externalPath)) {
+      throw new Error(`找不到网页壁纸: ${id}`);
+    }
+    const rootDir = resolve(meta.externalPath);
+    const rawRel = String(relPath || meta.entryFile || 'index.html').replace(/^\/+/, '');
+    const normRel = normalize(rawRel).replace(/\\/g, '/');
+    if (normRel.startsWith('../') || normRel.includes('/../') || normRel.startsWith('/')) {
+      throw new Error('非法网页壁纸路径');
+    }
+    const target = resolve(rootDir, normRel);
+    if (!target.startsWith(rootDir) || !existsSync(target) || !statSync(target).isFile()) {
+      throw new Error(`找不到网页壁纸资源: ${normRel}`);
+    }
+    return {
+      path: target,
+      mime: mimeForPath(target),
+      size: statSync(target).size,
+    };
+  }
+
+  async _ensurePosterForExternal(wallpaperId, providedPosterPath = '') {
+    if (!providedPosterPath || !existsSync(providedPosterPath)) return { posterId: '', posterPath: '' };
+    const { wallpapersDir } = ensureDataDirs(this.dataDir);
+    const stem = wallpaperId.replace(/\.[^.]+$/, '');
+    const ext = extname(providedPosterPath).toLowerCase() || '.jpg';
+    const posterId = `.poster_${stem}${ext}`;
+    const posterPath = join(wallpapersDir, posterId);
+    copyFileSync(providedPosterPath, posterPath);
+    return { posterId, posterPath };
+  }
+
+  async _analyzeAndCachePalette(wallpaperId, wallpaperPath, { mediaType = 'image', posterPath = '' } = {}) {
+    const samplePath = mediaType === 'video' || mediaType === 'web' ? posterPath : wallpaperPath;
+    const palette = await analyzeWallpaperImage(samplePath);
     if (!palette.needsClientPalette) {
       saveLibraryMeta(wallpaperId, { palette }, this.dataDir);
     }
@@ -110,12 +218,16 @@ export class WallpaperController {
     }
     cfg.enabled = true;
     cfg.alpha = clampNumber(cfg.alpha, 5, 95, 18);
+    cfg.wallpaperBlur = clampNumber(cfg.wallpaperBlur, 0, 24, 0);
     cfg.dim = clampNumber(cfg.dim, 0, 60, 0);
-    cfg.brightness = clampNumber(cfg.brightness, 70, 140, 106);
+    cfg.brightness = clampNumber(cfg.brightness, 70, 140, 100);
     if (!PRESET_DEFAULTS[cfg.preset]) cfg.preset = 'v2';
 
     const wpPath = resolveWallpaperPath(cfg.wallpaper, this.dataDir);
     const effectivePalette = resolveEffectivePalette(cfg, cfg.palette);
+    const lib = loadLibrary(this.dataDir);
+    const curMeta = lib[basename(String(cfg.wallpaper || ''))] || {};
+    const mediaType = curMeta.mediaType === 'web' ? 'web' : (isVideoExt(wpPath) ? 'video' : 'image');
 
     if (save) {
       saveConfig(cfg, this.dataDir);
@@ -123,6 +235,8 @@ export class WallpaperController {
 
     const js = buildInjectionScript({
       wpPath,
+      mediaType,
+      entryFile: curMeta.entryFile || '',
       config: cfg,
       effectivePalette,
       rawPalette: cfg.palette,
@@ -131,6 +245,8 @@ export class WallpaperController {
         id: i.id,
         name: i.name,
         builtin: i.builtin,
+        mediaType: i.mediaType || 'image',
+        posterId: i.posterId || '',
         sourceType: i.sourceType,
         palette: i.palette,
       })),
@@ -200,24 +316,47 @@ export class WallpaperController {
 
   async setWallpaperFromPath(inputPath, { keepCustomAccent = false, monitorLabel = '', sourceTypeOverride = '' } = {}) {
     const resolved = resolveWallpaperInput(inputPath);
+    const mediaType = resolved.mediaType || 'image';
     const meta = {
       label: monitorLabel || resolved.label,
+      mediaType,
+      entryFile: resolved.entryFile || '',
+      codec: resolved.codec || '',
       sourceType: sourceTypeOverride || resolved.sourceType,
       originPath: resolved.originPath,
     };
 
     let stored;
-    if (resolved.kind === 'buffer') {
+    if (resolved.kind === 'external') {
+      stored = registerExternalWallpaper(resolved.suggestedName, resolved.sourcePath, meta, this.dataDir);
+    } else if (resolved.kind === 'buffer') {
       stored = storeWallpaperBytes(resolved.suggestedName, resolved.buffer, meta, this.dataDir);
     } else {
       stored = copyWallpaperIntoLibrary(resolved.sourcePath, resolved.suggestedName, meta, this.dataDir);
     }
 
-    const extracted = await this._analyzeAndCachePalette(stored.id, stored.path);
+    let posterPath = '';
+    if (mediaType === 'video') {
+      const poster = await this._ensureVideoPoster(stored.id, stored.path, resolved.posterPath || '');
+      posterPath = poster.posterPath;
+      if (poster.posterId) {
+        saveLibraryMeta(stored.id, { posterId: poster.posterId }, this.dataDir);
+      }
+    } else if (mediaType === 'web') {
+      const poster = await this._ensurePosterForExternal(stored.id, resolved.posterPath || '');
+      posterPath = poster.posterPath;
+      if (poster.posterId) {
+        saveLibraryMeta(stored.id, { posterId: poster.posterId }, this.dataDir);
+      }
+    }
+
+    const extracted = await this._analyzeAndCachePalette(stored.id, stored.path, { mediaType, posterPath });
     const cfg = this.getConfig();
     cfg.wallpaper = stored.id;
     cfg.wallpaperSource = {
       type: meta.sourceType,
+      mediaType,
+      codec: meta.codec,
       label: meta.label,
       originPath: meta.originPath,
       monitor: monitorLabel ? monitorLabel : '',
@@ -229,6 +368,10 @@ export class WallpaperController {
     }
 
     return await this.applyToAllWindows(cfg, { save: true });
+  }
+
+  scanWorkshop(dirPath) {
+    return scanWorkshopDirectory(dirPath);
   }
 
   async useDesktopWallpaper({ monitor = '' } = {}) {
@@ -263,27 +406,32 @@ export class WallpaperController {
   async uploadWallpaperImage({ filename = 'upload.png', dataUrl = '', base64 = '', keepCustomAccent = false } = {}) {
     let rawB64 = String(base64 || '').trim();
     let inferredExt = extname(String(filename || '')).toLowerCase();
+    let mediaType = isVideoExt(filename) ? 'video' : 'image';
     if (dataUrl) {
-      const m = String(dataUrl).match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
-      if (!m) throw new Error('无效的图片 dataUrl 格式');
+      const m = String(dataUrl).match(/^data:((?:image|video)\/[a-z0-9+.-]+);base64,(.+)$/i);
+      if (!m) throw new Error('无效的图片或视频 dataUrl 格式');
       const mime = m[1].toLowerCase();
       rawB64 = m[2];
+      if (mime.startsWith('video/')) mediaType = 'video';
       if (!inferredExt) {
         if (mime.includes('png')) inferredExt = '.png';
         else if (mime.includes('webp')) inferredExt = '.webp';
+        else if (mime.includes('gif')) inferredExt = '.gif';
         else if (mime.includes('bmp')) inferredExt = '.bmp';
+        else if (mime.includes('mp4')) inferredExt = '.mp4';
+        else if (mime.includes('webm')) inferredExt = '.webm';
         else inferredExt = '.jpg';
       }
     }
     if (!rawB64) {
-      throw new Error('上传图片内容为空');
+      throw new Error('上传内容为空');
     }
     const buf = Buffer.from(rawB64, 'base64');
     if (buf.length < 32) {
-      throw new Error('上传图片数据无效或过小');
+      throw new Error('上传数据无效或过小');
     }
-    if (buf.length > 25 * 1024 * 1024) {
-      throw new Error('单张图片不能超过 25 MB');
+    if (buf.length > 32 * 1024 * 1024) {
+      throw new Error('单文件上传不能超过 32 MB（大体积视频请直接粘贴本地路径，支持零拷贝流式播放）');
     }
     const targetName = filename && extname(filename) ? filename : `upload_${Date.now()}${inferredExt || '.png'}`;
     const stored = storeWallpaperBytes(
@@ -291,16 +439,25 @@ export class WallpaperController {
       buf,
       {
         label: basename(targetName),
+        mediaType,
+        codec: (inferredExt || extname(targetName)).replace('.', ''),
         sourceType: 'upload',
         originPath: '',
       },
       this.dataDir
     );
-    const extracted = await this._analyzeAndCachePalette(stored.id, stored.path);
+    let posterPath = '';
+    if (mediaType === 'video') {
+      const poster = await this._ensureVideoPoster(stored.id, stored.path);
+      posterPath = poster.posterPath;
+      if (poster.posterId) saveLibraryMeta(stored.id, { posterId: poster.posterId }, this.dataDir);
+    }
+    const extracted = await this._analyzeAndCachePalette(stored.id, stored.path, { mediaType, posterPath });
     const cfg = this.getConfig();
     cfg.wallpaper = stored.id;
     cfg.wallpaperSource = {
       type: 'upload',
+      mediaType,
       label: basename(targetName),
       originPath: '',
       monitor: '',
@@ -315,19 +472,41 @@ export class WallpaperController {
 
   async selectLibraryWallpaper(id) {
     const wpPath = resolveWallpaperPath(id, this.dataDir);
-    const actualId = basename(wpPath);
+    const actualId = basename(String(id || '')) || basename(wpPath);
     const libItems = listWallpapers(this.dataDir);
-    const found = libItems.find((i) => i.id === actualId);
-    const extracted = found?.palette?.accentRgb ? normalizePalette(found.palette, 'auto') : await this._analyzeAndCachePalette(actualId, wpPath);
+    const found = libItems.find((i) => i.id === actualId) || libItems.find((i) => i.path === wpPath);
+    const finalId = found?.id || basename(wpPath);
+    const mediaType = found?.mediaType || (isVideoExt(wpPath) ? 'video' : 'image');
+    let posterPath = '';
+    if (found?.posterId) {
+      const pName = basename(found.posterId);
+      const inData = join(ensureDataDirs(this.dataDir).wallpapersDir, pName);
+      const inBuiltin = join(BUILTIN_WALLPAPERS_DIR, pName);
+      posterPath = existsSync(inData) ? inData : (existsSync(inBuiltin) ? inBuiltin : '');
+    }
+    const hasFreshPalette = found?.palette?.accentRgb && Number(found.palette.paletteVersion || 0) >= 2;
+    const extracted = hasFreshPalette
+      ? normalizePalette(found.palette, 'auto')
+      : await this._analyzeAndCachePalette(finalId, wpPath, { mediaType, posterPath });
     const cfg = this.getConfig();
-    cfg.wallpaper = actualId;
+    cfg.wallpaper = finalId;
     cfg.wallpaperSource = {
-      type: found?.sourceType || (actualId === DEFAULT_WALLPAPER_ID ? 'builtin' : 'local'),
-      label: found?.name || actualId,
+      type: found?.sourceType || (finalId === DEFAULT_WALLPAPER_ID ? 'builtin' : 'local'),
+      mediaType,
+      codec: found?.codec || '',
+      label: found?.name || finalId,
       originPath: found?.originPath || '',
       monitor: '',
     };
     cfg.palette = extracted;
+    // Apply curated ambient motion automatically when switching built-in wallpapers (videos use native playback)
+    if (cfg.motionEnabled !== false) {
+      if (mediaType === 'video' || mediaType === 'web') {
+        cfg.ambientEffect = 'none';
+      } else if (found?.defaultAmbientEffect) {
+        cfg.ambientEffect = found.defaultAmbientEffect;
+      }
+    }
     return await this.applyToAllWindows(cfg, { save: true });
   }
 
@@ -353,7 +532,17 @@ export class WallpaperController {
       cfg.accentMode = 'auto';
       cfg.adaptiveTint = true;
       const wpPath = resolveWallpaperPath(cfg.wallpaper, this.dataDir);
-      cfg.palette = await this._analyzeAndCachePalette(cfg.wallpaper, wpPath);
+      const libItems = listWallpapers(this.dataDir);
+      const found = libItems.find((i) => i.id === basename(String(cfg.wallpaper || ''))) || libItems.find((i) => i.path === wpPath);
+      const mediaType = found?.mediaType || (isVideoExt(wpPath) ? 'video' : 'image');
+      let posterPath = '';
+      if (found?.posterId) {
+        const pName = basename(found.posterId);
+        const inData = join(ensureDataDirs(this.dataDir).wallpapersDir, pName);
+        const inBuiltin = join(BUILTIN_WALLPAPERS_DIR, pName);
+        posterPath = existsSync(inData) ? inData : (existsSync(inBuiltin) ? inBuiltin : '');
+      }
+      cfg.palette = await this._analyzeAndCachePalette(cfg.wallpaper, wpPath, { mediaType, posterPath });
       return await this.applyToAllWindows(cfg, { save: true });
     }
     const tuple = parseColorInput(raw);
@@ -374,15 +563,33 @@ export class WallpaperController {
       const p = PRESET_DEFAULTS[patch.preset];
       cfg.preset = patch.preset;
       if (patch.alpha === undefined) cfg.alpha = p.alpha;
+      if (patch.wallpaperBlur === undefined) cfg.wallpaperBlur = p.wallpaperBlur;
       if (patch.dim === undefined) cfg.dim = p.dim;
       if (patch.brightness === undefined) cfg.brightness = p.brightness;
     }
     if (patch.alpha !== undefined) cfg.alpha = clampNumber(patch.alpha, 5, 95, cfg.alpha);
+    if (patch.wallpaperBlur !== undefined) cfg.wallpaperBlur = clampNumber(patch.wallpaperBlur, 0, 24, cfg.wallpaperBlur);
     if (patch.dim !== undefined) cfg.dim = clampNumber(patch.dim, 0, 60, cfg.dim);
     if (patch.brightness !== undefined) cfg.brightness = clampNumber(patch.brightness, 70, 140, cfg.brightness);
     if (typeof patch.adaptiveTint === 'boolean') cfg.adaptiveTint = patch.adaptiveTint;
+    if (typeof patch.readabilityCard === 'boolean') cfg.readabilityCard = patch.readabilityCard;
+    if (typeof patch.adaptiveHighlightMask === 'boolean') cfg.adaptiveHighlightMask = patch.adaptiveHighlightMask;
     if (typeof patch.showHud === 'boolean') cfg.showHud = patch.showHud;
     if (typeof patch.hudCollapsed === 'boolean') cfg.hudCollapsed = patch.hudCollapsed;
+    if (typeof patch.motionEnabled === 'boolean') cfg.motionEnabled = patch.motionEnabled;
+    if (typeof patch.videoPaused === 'boolean') cfg.videoPaused = patch.videoPaused;
+    if (patch.videoPlaybackRate !== undefined) {
+      const rate = Number(patch.videoPlaybackRate);
+      if (Number.isFinite(rate)) cfg.videoPlaybackRate = Math.max(0.25, Math.min(2.0, Math.round(rate * 100) / 100));
+    }
+    if (typeof patch.pauseOnBlur === 'boolean') cfg.pauseOnBlur = patch.pauseOnBlur;
+    if (typeof patch.motionEcoBlur === 'boolean') cfg.motionEcoBlur = patch.motionEcoBlur;
+    if (['none', 'breathe', 'particles', 'petals', 'aurora'].includes(patch.ambientEffect)) {
+      cfg.ambientEffect = patch.ambientEffect;
+    }
+    if (patch.ambientIntensity !== undefined) cfg.ambientIntensity = clampNumber(patch.ambientIntensity, 15, 100, cfg.ambientIntensity);
+    if ([24, 30, 60].includes(Number(patch.ambientFps))) cfg.ambientFps = Number(patch.ambientFps);
+    if (typeof patch.updateProxyUrl === 'string') cfg.updateProxyUrl = patch.updateProxyUrl.trim();
     if (patch.accentMode === 'auto' || patch.accentMode === 'custom') {
       cfg.accentMode = patch.accentMode;
     }

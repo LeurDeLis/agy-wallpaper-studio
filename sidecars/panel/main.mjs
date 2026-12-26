@@ -7,15 +7,44 @@
  * 3. 同时在后台托管回环 `bridge-server.mjs` 并守护聊天窗口内的 HUD 注入。
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
 import { createBridgeServer } from './backend/bridge-server.mjs';
 import { evaluateAll } from './backend/cdp-client.mjs';
 import { ensureDataDirs, readJsonFile, resolveDataDir, STUDIO_HTML_PATH } from './backend/config-store.mjs';
 import { WallpaperController } from './backend/controller.mjs';
+import {
+  checkForUpdate,
+  inspectLocalGitState,
+  performLocalUpdate,
+  readCachedUpdateState,
+  readLocalManifest,
+} from './backend/updater.mjs';
 
 const WATCH_INTERVAL_MS = 4500;
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
+const PANEL_DIR = dirname(fileURLToPath(import.meta.url));
+
+function computeBackendSignature() {
+  const parts = [];
+  const check = (p) => {
+    try {
+      const st = statSync(p);
+      parts.push(`${p}:${Math.floor(st.mtimeMs)}:${st.size}`);
+    } catch { /* ignore */ }
+  };
+  check(join(PANEL_DIR, 'main.mjs'));
+  const backendDir = join(PANEL_DIR, 'backend');
+  if (existsSync(backendDir)) {
+    for (const fn of readdirSync(backendDir).sort()) {
+      if (fn.endsWith('.mjs')) check(join(backendDir, fn));
+    }
+  }
+  return parts.join('|');
+}
+const BOOT_SIGNATURE = computeBackendSignature();
 
 const app = new SidecarApp();
 const dataDir = resolveDataDir();
@@ -50,10 +79,12 @@ app.page('/', async () => {
   if (!existsSync(STUDIO_HTML_PATH)) {
     return new Response('studio.html not found', { status: 404, contentType: 'text/plain; charset=utf-8' });
   }
+  const pal = controller.getEffectivePalette();
+  const bootAccent = /^#[0-9a-f]{6}$/i.test(String(pal?.accentHex || '')) ? pal.accentHex : '#f5af62';
   const rawHtml = readFileSync(STUDIO_HTML_PATH, 'utf8');
   const html = rawHtml
     .replace('__BRIDGE_BOOT_JSON__', getInjectedBootJson())
-    .replace('</head>', '<script src="/preload.js"></script>\n</head>');
+    .replace('</head>', `<style id="wp-boot-accent">:root{--wp-accent:${bootAccent};}</style>\n<script src="/preload.js"></script>\n</head>`);
   return new Response(html, {
     contentType: 'text/html; charset=utf-8',
     headers: NO_STORE_HEADERS,
@@ -68,7 +99,8 @@ app.api('/api/wallpaper', async (data) => {
   const id = String(data?.id || '').trim();
   if (!id) return new Response('Missing id', { status: 400, contentType: 'text/plain; charset=utf-8' });
   try {
-    const file = controller.getWallpaperFile(id);
+    const preferPoster = String(data?.poster || '') === '1';
+    const file = controller.getWallpaperFile(id, { preferPoster });
     return new Response(file.buffer, {
       status: 200,
       contentType: file.mime,
@@ -78,6 +110,11 @@ app.api('/api/wallpaper', async (data) => {
     return new Response(String(err?.message || err), { status: 404, contentType: 'text/plain; charset=utf-8' });
   }
 }, 'GET');
+
+app.api('/api/scan-workshop', async (data) => {
+  const items = controller.scanWorkshop(String(data?.path || '').trim());
+  return { ok: true, items };
+}, 'POST');
 
 app.api('/api/state', async () => controller.getStateSummary(), 'GET');
 
@@ -139,6 +176,60 @@ app.api('/api/apply', async () => {
 app.api('/api/restore', async () => {
   const result = await controller.restoreAllWindows();
   return { ...result, state: controller.getStateSummary() };
+}, 'POST');
+
+app.api('/api/update/status', async () => {
+  const manifest = readLocalManifest();
+  const gitState = await inspectLocalGitState();
+  const cached = readCachedUpdateState(dataDir);
+  const cfg = controller.getConfig();
+  return {
+    ok: true,
+    localVersion: manifest.version,
+    repo: manifest.repo.slug,
+    repoUrl: manifest.repo.httpsUrl,
+    isGitRepo: gitState.isGitRepo,
+    branch: gitState.branch || 'master',
+    localCommit: gitState.commit,
+    isDirty: gitState.dirty,
+    dirtyCount: gitState.dirtyCount,
+    proxyUrl: cfg.updateProxyUrl || '',
+    lastCheck: cached,
+  };
+}, 'GET');
+
+app.api('/api/update/check', async (data) => {
+  const cfg = controller.getConfig();
+  const proxyUrl = data?.proxyUrl !== undefined ? String(data.proxyUrl).trim() : (cfg.updateProxyUrl || '');
+  if (data?.proxyUrl !== undefined) {
+    await controller.updateSettings({ updateProxyUrl: proxyUrl }, { push: false });
+  }
+  return await checkForUpdate({
+    dataDir,
+    repoUrl: data?.repo || '',
+    proxyUrl,
+    branch: data?.branch || '',
+  });
+}, 'POST');
+
+app.api('/api/update/apply', async (data) => {
+  const cfg = controller.getConfig();
+  const proxyUrl = data?.proxyUrl !== undefined ? String(data.proxyUrl).trim() : (cfg.updateProxyUrl || '');
+  if (data?.proxyUrl !== undefined) {
+    await controller.updateSettings({ updateProxyUrl: proxyUrl }, { push: false });
+  }
+  const res = await performLocalUpdate({
+    dataDir,
+    repoUrl: data?.repo || '',
+    proxyUrl,
+    branch: data?.branch || '',
+  });
+  if (res.updated) {
+    await controller.applyToAllWindows(null, { save: false }).catch(() => {});
+    // Exit cleanly after sending HTTP response so sidecar supervisor respawns with updated code
+    setTimeout(() => void shutdown(), 450).unref?.();
+  }
+  return res;
 }, 'POST');
 
 // ---------------------------------------------------------------------------
@@ -212,6 +303,10 @@ async function startCompanionBridge() {
   watchTimer = setInterval(() => {
     writeBridgeState(info);
     void ensureInjected();
+    if (BOOT_SIGNATURE && computeBackendSignature() !== BOOT_SIGNATURE) {
+      console.error('[wallpaper-studio] Detected backend code change on disk; exiting for clean sidecar restart.');
+      void shutdown();
+    }
   }, WATCH_INTERVAL_MS);
   watchTimer.unref?.();
 }

@@ -1,48 +1,61 @@
 # Antigravity Wallpaper Studio
 
-为 **Antigravity** 桌面客户端打造的轻量级壁纸与自适应主题插件。**零外部 npm 依赖、零修改客户端安装文件（不动 `app.asar`）**，通过右侧边栏原生 **Wallpaper Studio** 面板即可一站式换壁纸、吸色/自定义主题色、调节透明玻璃感并随时一键还原原生界面。
+**简体中文** | [English](README.en.md)
+
+为 **Antigravity** 桌面客户端打造的轻量级壁纸、动态视频与自适应主题插件。**零外部 npm 依赖、零修改客户端安装文件（不动 `app.asar`）**，通过右侧边栏原生 **Wallpaper Studio** 面板即可一站式更换静态/动态壁纸、吸色或自定义主题色、微调气泡浓度/壁纸模糊/背景压暗、在线检查 GitHub 更新，并随时一键还原原生界面。
 
 ---
 
-## 效果图
+## 内置 9 套精选壁纸实机效果
 
-| 自定义主题色 · 暮紫罗 (`#c59bff`) | 自动吸色 · 默认琥珀金 (`V2`) |
-| :---: | :---: |
-| ![紫色主题效果图](assets/screenshots/preview-purple.jpg) | ![琥珀主题效果图](assets/screenshots/preview-amber.jpg) |
+插件开箱即内置 **9 套精选壁纸**（**3 套 1080p 30fps 动态视频壁纸** + **6 套 2K 高清静态壁纸，自动联动专属氛围微动效**），以下均为 Antigravity 客户端实机截图（自动吸色）：
+
+| 1. 凤冠美人（默认 · 柔光飘落） | 2. 伊蕾娜 · 闲憩微息（动态视频） | 3. GTA VI · 罪恶都市夜景（动态视频） |
+| :---: | :---: | :---: |
+| ![凤冠美人](assets/screenshots/builtin-01-empress-of-grace.jpg) | ![伊蕾娜 · 闲憩微息](assets/screenshots/builtin-02-elaina-night.jpg) | ![GTA VI · 罪恶都市夜景](assets/screenshots/builtin-03-gta-vice-city.jpg) |
+
+| 4. 共振 · 暗红光影（极光呼吸） | 5. 剑来 · 宁姚（动态视频） | 6. 完美世界 · 云曦星球（流光星尘） |
+| :---: | :---: | :---: |
+| ![共振 · 暗红光影](assets/screenshots/builtin-04-resonance.jpg) | ![剑来 · 宁姚](assets/screenshots/builtin-05-ningyao-jianlai.jpg) | ![完美世界 · 云曦星球](assets/screenshots/builtin-06-yunxi-planet.jpg) |
+
+| 7. 星河入梦 · 申鹤（流光星尘） | 8. 仙逆 · 入魔（极光呼吸） | 9. 伽罗 · 金箔竹影（柔光飘落） |
+| :---: | :---: | :---: |
+| ![星河入梦 · 申鹤](assets/screenshots/builtin-07-shenhe-starry.jpg) | ![仙逆 · 入魔](assets/screenshots/builtin-08-xianni-rumo.jpg) | ![伽罗 · 金箔竹影](assets/screenshots/builtin-09-garo.jpg) |
 
 ---
 
 ## 一句话让 AI 安装（推荐）
 
-直接把下面这句话发给 Antigravity 对话框即可自动安装使用（请将仓库地址替换为你的实际 Git 仓库 URL）：
+直接把下面这句话发给 Antigravity 对话框即可自动安装并启用：
 
-> 把 `https://github.com/<your-user>/agy-wallpaper-plugins` 克隆到 `~/.gemini/config/plugins/wallpaper-studio` 并启用插件
+> 把 `https://github.com/LeurDeLis/agy-wallpaper-studio` 克隆到 `~/.gemini/config/plugins/wallpaper-studio` 并启用插件
 
-Windows PowerShell 等价手动命令：
+### 手动安装命令
+
+Windows PowerShell：
 
 ```powershell
-git clone https://github.com/LeurDeLis/agy-wallpaper-plugins "$env:USERPROFILE\.gemini\config\plugins\wallpaper-studio"
+git clone https://github.com/LeurDeLis/agy-wallpaper-studio "$env:USERPROFILE\.gemini\config\plugins\wallpaper-studio"
 ```
 
-macOS / Linux 等价手动命令：
+macOS / Linux：
 
 ```bash
-git clone https://github.com/LeurDeLis/agy-wallpaper-plugins ~/.gemini/config/plugins/wallpaper-studio
+git clone https://github.com/LeurDeLis/agy-wallpaper-studio ~/.gemini/config/plugins/wallpaper-studio
 ```
 
-克隆完成后：
-1. 在 **Customizations / Plugins** 中确认 `wallpaper-studio` 已启用（首次安装若未立即出现，重启一次 Antigravity 桌面客户端）。
-2. 点击右侧栏 **`+`** 菜单，打开 **Wallpaper Studio** 标签页即可使用。
+安装完成后：
+1. 在 **Customizations / Plugins** 中确认 `wallpaper-studio` 已启用（首次安装如列表未即时刷新，重启一次 Antigravity 桌面客户端）。
+2. 点击右上角 **`+` → `插件` → `Wallpaper Studio`** 打开控制面板即可使用。
 
-> 无需运行 `npm install`，也无需额外配置环境变量。所有用户上传的壁纸与配置均保存在插件数据目录 `${PLUGIN_DATA}`（默认 `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`），不会污染仓库目录。
+> 无需 `npm install`，也无需额外环境变量。所有个人配置与壁纸库均保存在 `${PLUGIN_DATA}`（默认 `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`），更新插件时不会丢失。
 
 ### 本地开发挂载
 
-如果你正在本地仓库目录中开发调试插件，可使用内置脚本建立目录联接（Windows Junction / Unix Symlink）：
+如果你在本地仓库目录开发调试，可使用内置脚本建立目录联接（Windows Junction / Unix Symlink）：
 
 ```bash
 node scripts/install-plugin.mjs install
-# 查看状态 / 卸载联接
 node scripts/install-plugin.mjs status
 node scripts/install-plugin.mjs uninstall
 ```
@@ -51,69 +64,83 @@ node scripts/install-plugin.mjs uninstall
 
 ## 核心功能
 
-1. **壁纸路径直设**：粘贴任意本地图片路径、**Wallpaper Engine 创意工坊目录**或 `scene.pkg` 文件路径，自动提取无水印原图并设为应用壁纸（内置严格 JPEG/PNG/WEBP/GIF 头校验，提取失败自动回退预览图）。
+1. **全格式壁纸路径直设**：
+   - 本地静态/动态图片（`.jpg` / `.png` / `.webp` / `.gif` / `.bmp` / `.avif`）与本地视频（`.mp4` / `.webm` / `.mov` / `.m4v` / `.mkv`）。
+   - **Wallpaper Engine 场景壁纸（`scene.pkg`）**：纯 Node.js 解码 `TEXV/TEXI/TEXB`，支持内嵌 PNG/JPG/WEBP、**4K 内嵌 MP4 视频纹理**，以及 **LZ4 + DXT1 / DXT3 / DXT5 / RGBA8888** 压缩纹理无损还原。
+   - **Wallpaper Engine 视频 / 网页壁纸**：直接支持 `type: "video"`（大体积 4K 视频零拷贝 `Range 206` 流式播放，不重复占用硬盘）与 `type: "web"`（沙盒渲染本地 `index.html` 动态网页壁纸）。
+   - **Steam 创意工坊总目录扫描**：直接粘贴如 `...\steamapps\workshop\content\431960` 总目录即可自动扫描全部工坊壁纸并一键点击应用。
 2. **读取当前桌面壁纸**：
    - Windows：优先探测正在运行的 **Wallpaper Engine** 各显示器当前壁纸（支持选择 `Monitor0` / `Monitor1` / ...），未运行时自动回退读取系统静态壁纸（`WallPaper` / `TranscodedWallpaper`）。
-   - macOS / Linux：支持读取桌面壁纸路径（`osascript` / `gsettings`）。
-3. **上传单张图片**：在面板内点击或拖拽单张图片上传，持久化保存至插件数据目录，跨窗口/跨重启自动同步，并支持壁纸库内一键切换与删除。
+   - macOS / Linux：支持自动读取当前桌面壁纸（`osascript` / `gsettings`）。
+3. **单图 / 短视频上传与壁纸库管理**：在面板内点击或拖拽上传图片或短视频，自动生成视频封面缩略图并持久化保存，支持一键切换与删除。
 4. **自动吸色 & 自定义主体颜色**：
-   - **自动吸取壁纸主色**：根据当前壁纸自动提取高亮主色、用户气泡底色与深色磨砂底色（有 Python + Pillow 时使用高精度 HSV 加权算法；无 Python 环境时自动回退浏览器 Canvas 提取并持久化）。
-   - **自定义主体颜色**：通过取色器、`#RRGGBB` 输入或快捷色盘自定义主体色，全界面（侧边栏高亮、顶栏边框、对话卡片、输入框、代码徽章、滚动条）实时联动跟随，一键恢复自动吸色。
-5. **三套预设与透明度微调**：
-   - `V1 金镜留白`：壁纸适度右移，平衡阅读与观赏。
-   - `V2 琥珀浮窗`（默认）：主体居中透亮，低浓度通透玻璃卡片。
-   - `V3 玄茶玉金`：高浓度深底护眼模式，适合长时间阅读编码。
-   - 实时滑动调节**气泡浓度 / 壁纸亮度 / 背景压暗**。
-6. **界面清爽无遮挡**：默认**不在聊天区顶部显示悬浮工具栏**，所有设置集中在右侧 **Wallpaper Studio** 插件面板中（面板内仍提供可选开关，需要时可随时开启聊天窗快捷悬浮条）。
-7. **一键还原原生界面**：随时点击「还原原生」立即清除全部注入样式与图层，100% 恢复 Antigravity 原版界面。
+   - **自动吸取壁纸主色**：根据当前壁纸自动提取高亮主色、用户气泡底色与深色磨砂底色（自动同步聊天界面与控制面板本身配色）。
+   - **自定义主体颜色**：支持取色器、`#RRGGBB` 输入与快捷色盘，聊天界面与 **Wallpaper Studio** 控制面板同步响应，一键恢复自动吸色。
+5. **动态壁纸与主题联动氛围动效（零依赖）**：
+   - **原生视频动态引擎**：硬件解码播放 MP4/WebM/内嵌 MP4 动态壁纸，支持播放/暂停、倍速调节（`0.5x–1.5x`）、**窗口失焦自动休眠**（后台 GPU 占用归零）与**节能降模糊**。
+   - **静态图 / Scene 氛围微动效**：为任意静态壁纸提供 4 种主题色联动动效——`呼吸微视差`、`流光星尘`、`柔光飘落`、`极光呼吸`，支持强度调节与帧率上限（`24 / 30 / 60 fps`）。
+6. **精简预设、背景微调与亮区护字开关**：
+   - 三套预设：`V1 金镜留白` / `V2 琥珀浮窗`（默认）/ `V3 玄茶玉金`。
+   - 核心滑块：`气泡浓度`（5%–95%）、`壁纸模糊`（0–24px 背景高斯模糊）与 `背景压暗`（0%–60% 亮暗调节）。
+   - **亮区文字防遮挡双开关**（壁纸局部过亮时按需开启，支持独立或叠加）：
+     - `护字卡片层`（方案一）：为 AI 回复加上动态毛玻璃卡片底，并为行内代码与文件链接加上高对比深色胶囊底。
+     - `局部高光压暗`（方案三）：实时分析壁纸 20×12 区域亮度，仅对过亮区域局部平滑补黑，暗部保持 0% 遮罩。
+7. **严格隔离其他插件 & 清爽无遮挡**：
+   - 主题与透明样式仅作用于当前聊天界面与左侧边栏，不覆盖全局 `:root`/`body` 原生变量，确保用量监控等其他插件的页面、弹窗和悬停预览保持原生不透明清晰度。
+   - 默认不在聊天区顶部显示悬浮工具条，设置完全集中在右侧 **Wallpaper Studio** 面板。
+8. **GitHub 检查更新与本地化更新**：
+   - 通过无 `api.github.com` 限额的 **Git Smart HTTP + Raw** 通道检查 `https://github.com/LeurDeLis/agy-wallpaper-studio` 最新版本。
+   - Git 克隆安装走安全快进更新（自动拦截脏工作区保护本地改动）；ZIP 安装走纯 Node.js 下载校验覆盖；支持可选 HTTP 代理配置，更新后自动热重启后端。
+9. **一键还原原生界面**：点击「还原原生」立即清除全部注入图层与样式，100% 恢复 Antigravity 原版界面。
 
 ---
 
 ## 对话 / MCP 工具
 
-插件同时暴露轻量 MCP 工具，可直接用自然语言操作：
+插件内置 MCP 服务 `wallpaper-studio_host`，可直接在对话中用自然语言调用：
 
 - `wallpaper_get_state`：查看当前壁纸、主体色、预设及探测到的桌面壁纸列表
-- `wallpaper_set_path`：传入本地图片路径 / Wallpaper Engine 目录 / `scene.pkg`
+- `wallpaper_set_path`：传入本地图片/视频路径、Wallpaper Engine 目录或 `scene.pkg`
 - `wallpaper_use_desktop`：一键读取并应用当前桌面壁纸（可选 `monitor`）
-- `wallpaper_set_accent`：自定义主体颜色（如 `#7cc4fa`）或传 `auto` 恢复自动吸色
-- `wallpaper_apply_or_restore`：切换预设 / 调节透明度亮度或还原原生界面
-- `wallpaper_open_studio`：打开 **Wallpaper Studio** 控制面板
+- `wallpaper_set_accent`：自定义主体颜色（如 `#f48fb1`）或传 `auto` 恢复自动吸色
+- `wallpaper_apply_or_restore`：切换预设、调节 `alpha` / `wallpaperBlur` / `dim` / `ambientEffect` / `videoPlaybackRate` 或还原原生界面
+- `wallpaper_check_update`：检查 GitHub 新版本或执行本地化更新（`action: "check" | "apply"`）
+- `wallpaper_open_studio`：查看当前运行状态与本地面板链接
 
 ---
 
 ## 目录结构
 
 ```text
-agy-wallpaper-plugins/
+agy-wallpaper-studio/
 ├── plugin.json                        # Antigravity 插件清单
 ├── mcp_config.json                    # MCP 入口配置（${PLUGIN_ROOT} / ${PLUGIN_DATA}）
+├── README.md / README.en.md           # 中 / 英文说明文档
 ├── assets/
 │   ├── logo.svg                       # 插件图标
-│   ├── screenshots/                   # 实机效果图
-│   └── wallpapers/empress-of-grace.jpg # 内置默认壁纸
+│   ├── screenshots/                   # 9 套内置壁纸实机效果图
+│   └── wallpapers/                    # 9 套内置精选壁纸（6 静态 + 3 动态视频与封面）
 ├── scripts/
 │   └── install-plugin.mjs             # 本地开发挂载/卸载脚本
 ├── sidecars/panel/
 │   ├── sidecar.json                   # Sidecar 面板声明
-│   ├── main.mjs                       # 官方 SidecarApp 入口（托管右侧面板与后台桥接）
+│   ├── main.mjs                       # 官方 SidecarApp 入口（含后端变更热重启）
 │   ├── mcp-entry.mjs                  # MCP Stdio 入口与工具集
 │   ├── bridge-daemon.mjs              # 独立后台守护进程（Sidecar 存活时自动让位）
-│   ├── studio.html                    # 控制面板 UI（兼容 Sidecar / 本地桥接 / MCP App）
-│   └── backend/                       # 配置、壁纸源解析、取色、CDP 客户端、受保护回环桥接
-├── core/
-│   ├── theme_runtime.js               # 客户端实时注入样式与主题变量运行时
-│   └── palette.py                     # 可选高精度 HSV 主色提取（Pillow）
-└── cli.py / plugin_studio.pyw / *.bat # 保留的独立 Python 工具（可选）
+│   ├── studio.html                    # 控制面板 UI（主题色随配置同步）
+│   └── backend/                       # 配置、PKG/TEX/LZ4/DXT 解码、壁纸源、取色、CDP、更新器、回环桥接
+└── core/
+    ├── theme_runtime.js               # 聊天界面实时注入、视频播放与氛围动效运行时
+    └── palette.py                     # 可选高精度 HSV 主色提取（Pillow）
 ```
 
 ---
 
 ## 常见问题
 
-- **切换壁纸或颜色后局部仍未刷新？**  
-  请确认在 `Wallpaper Studio` 插件页更新/重启插件（关闭并重新打开右侧 `Wallpaper Studio` 标签页），或点击面板顶部的「应用 / 刷新」按钮。
-- **Wallpaper Engine 某张壁纸导入失败或预览破图？**  
-  部分加密/压缩纹理的 `scene.pkg` 不包含未压缩的 JPG/PNG 原图，插件会自动跳过非法字节并回退至该壁纸目录的 `preview.gif` / `preview.jpg` / `preview.png`。
-- **想恢复默认显示或卸载？**  
-  面板内点击「还原原生」即可恢复原版界面；在 **Customizations / Plugins** 中关闭或卸载 `wallpaper-studio` 即可。
+- **更新后控制面板没有立刻显示新界面？**  
+  点击面板右上角的 **`↻`** 刷新按钮，或关闭并重新打开 `Wallpaper Studio` 标签页即可。
+- **检查更新时网络超时？**  
+  在「5. 插件设置与 GitHub 更新」中填入本地 HTTP 代理地址（例如 `http://127.0.0.1:7897`）后再点击检查更新即可。
+- **想恢复原版界面或卸载？**  
+  在面板顶部点击「还原原生」即可立即还原；在 **Customizations / Plugins** 中禁用或卸载 `wallpaper-studio` 即可。
