@@ -313,23 +313,44 @@
       --agy-wp-img-transform: translateX(0%) scale(1.02);
     }
 
-    /* Scope Antigravity theme token overrides strictly to the chat interface & left sidebar */
+    /* Scope Antigravity theme token overrides strictly to the chat interface, left sidebar & dark-backed overlays.
+       Full Light-Mode compatibility: override BOTH legacy (--foreground) AND Tailwind v4 (--color-foreground) tokens
+       plus explicit light text color so Light-Mode Antigravity users never get black text on dark frosted glass! */
     div[role="navigation"].bg-sidebar,
     [data-testid="conversation-view"],
+    .agy-home,
     [data-agy-wp-titlebar="1"],
     [data-agy-wp-winctrl="1"],
-    [id="antigravity.agentSidePanelInputBox"] {
+    [id="antigravity.agentSidePanelInputBox"],
+    .surface-composer,
+    [data-testid="bottom-terminal-panel"],
+    [role="dialog"],
+    [role="alertdialog"],
+    .agy-overlay,
+    .agy-fastpick,
+    .quick-input-widget,
+    .toast-root,
+    [role="menu"],
+    [role="tooltip"],
+    [role="presentation"][data-open] > [role="listbox"],
+    [role="listbox"][data-base-ui-focusable] {
+      color-scheme: dark;
+      color: #f8f5fc !important;
+
       --shell-canvas: transparent !important;
       --shell-canvas-background: transparent !important;
       --shell: rgba(var(--agy-base-rgb), 0.36) !important;
       --color-background: transparent !important;
       --sidebar: transparent !important;
       --color-sidebar: transparent !important;
-      --sidebar-foreground: rgba(244, 240, 248, 0.88) !important;
+      --sidebar-foreground: rgba(244, 240, 248, 0.92) !important;
+      --color-sidebar-foreground: rgba(244, 240, 248, 0.92) !important;
       --sidebar-text: #f7f4fb !important;
       --sidebar-border: rgba(var(--agy-accent-rgb), 0.24) !important;
       --sidebar-hover: rgba(var(--agy-accent-rgb), 0.14) !important;
       --sidebar-muted: rgba(var(--agy-accent-rgb), 0.13) !important;
+      --color-sidebar-muted: rgba(var(--agy-accent-rgb), 0.13) !important;
+      --color-sidebar-secondary: rgba(232, 226, 242, 0.84) !important;
       --sidebar-accent: rgba(var(--agy-accent-rgb), 0.20) !important;
       --sidebar-accent-foreground: #ffffff !important;
       --sidebar-active: rgba(var(--agy-user-rgb), 0.52) !important;
@@ -341,13 +362,15 @@
       --onyx-selected: rgba(var(--agy-user-rgb), 0.52) !important;
 
       --foreground: #f8f5fc !important;
-      --foreground-secondary: rgba(246, 242, 250, 0.90) !important;
-      --foreground-muted: rgba(226, 220, 236, 0.82) !important;
-      --foreground-tertiary: rgba(204, 198, 218, 0.66) !important;
+      --color-foreground: #f8f5fc !important;
+      --foreground-secondary: rgba(246, 242, 250, 0.92) !important;
+      --foreground-muted: rgba(226, 220, 236, 0.84) !important;
+      --foreground-tertiary: rgba(208, 202, 222, 0.72) !important;
       --text-foreground: #f8f5fc !important;
-      --text-muted-foreground: rgba(226, 220, 236, 0.82) !important;
+      --text-muted-foreground: rgba(226, 220, 236, 0.84) !important;
 
       --border: rgba(var(--agy-accent-rgb), 0.24) !important;
+      --color-border: rgba(var(--agy-accent-rgb), 0.24) !important;
       --border-subtle: rgba(var(--agy-accent-rgb), 0.14) !important;
       --border-strong: rgba(var(--agy-accent-rgb), 0.44) !important;
       --card-edge: rgba(var(--agy-accent-rgb), 0.20) !important;
@@ -355,21 +378,48 @@
       --ring: rgba(var(--agy-accent-rgb), 0.48) !important;
 
       --card: rgba(var(--agy-base-rgb), 0.46) !important;
+      --color-card: rgba(var(--agy-base-rgb), 0.46) !important;
       --card-border: rgba(var(--agy-accent-rgb), 0.30) !important;
+      --color-card-border: rgba(var(--agy-accent-rgb), 0.30) !important;
       --card-foreground: #f8f5fc !important;
+      --color-card-foreground: #f8f5fc !important;
       --muted: rgba(var(--agy-accent-rgb), 0.13) !important;
-      --muted-foreground: rgba(226, 220, 236, 0.82) !important;
+      --color-muted: rgba(var(--agy-accent-rgb), 0.13) !important;
+      --muted-foreground: rgba(226, 220, 236, 0.84) !important;
+      --color-muted-foreground: rgba(226, 220, 236, 0.84) !important;
       --accent: rgba(var(--agy-accent-rgb), 0.20) !important;
       --accent-foreground: #ffffff !important;
       --secondary: rgba(var(--agy-accent-rgb), 0.14) !important;
       --secondary-foreground: #f8f5fc !important;
+      --color-secondary-foreground: rgba(242, 238, 248, 0.92) !important;
       --primary: rgb(var(--agy-accent-rgb)) !important;
       --primary-foreground: rgb(var(--agy-base-rgb)) !important;
+      --color-primary-foreground: rgb(var(--agy-base-rgb)) !important;
+      --cta-foreground: #ffffff !important;
+      --link: rgb(var(--agy-accent-rgb)) !important;
+      --color-link: rgb(var(--agy-accent-rgb)) !important;
+      --placeholder: rgba(238, 218, 192, 0.68) !important;
 
+      --code-foreground: #ffe8d6 !important;
       --code-block-bg: rgba(var(--agy-base-rgb), 0.56) !important;
       --code-bg: rgba(var(--agy-base-rgb), 0.62) !important;
       --scrollbar-thumb: rgba(var(--agy-accent-rgb), 0.32) !important;
       --scrollbar-thumb-hover: rgba(var(--agy-accent-rgb), 0.58) !important;
+    }
+
+    /* Guarantee crisp readable light text in Light Mode even without Readability Card enabled */
+    [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *),
+    [data-testid="conversation-view"] [data-testid="planner-response-text"],
+    .agy-home h1,
+    .agy-home h2,
+    div[role="navigation"].bg-sidebar a,
+    div[role="navigation"].bg-sidebar button,
+    [data-agy-wp-titlebar="1"] *,
+    [id="antigravity.agentSidePanelInputBox"] button:not([data-testid="holiday-frost-dismiss-button"]) {
+      color: #f8f5fc;
+    }
+    [data-testid="conversation-view"] div.text-base.leading-relaxed.select-text:not([data-testid="user-message"] *) {
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.86);
     }
 
     #root {
@@ -636,10 +686,10 @@
       border-color: rgba(var(--agy-accent-rgb), 0.62) !important;
     }
 
-    /* Red Box #2 Preserved: Active Conversation Row Highlight */
+    /* Red Box #2 Preserved: Active Conversation Row Highlight (works in both Dark & Light host themes) */
     html body div[role="navigation"] [data-testid="conversation-row-sidebar"][data-selected="true"],
     html body div[role="navigation"] [data-agy-wp-active-row="1"],
-    html body[data-agy-theme].dark .agy-sidebar-row[data-selected="true"] {
+    html body[data-agy-theme] .agy-sidebar-row[data-selected="true"] {
       background: linear-gradient(90deg, rgba(var(--agy-user-rgb), 0.56), rgba(var(--agy-base-rgb), 0.38)) !important;
       background-color: transparent !important;
       box-shadow: inset 0 0 0 1px rgba(var(--agy-accent-rgb), 0.42), inset 2px 0 0 rgba(var(--agy-accent-rgb), 0.96) !important;
@@ -794,9 +844,9 @@
       background: rgba(var(--agy-accent-rgb), 0.34) !important;
     }
 
-    /* Composer Box: Single seamless frosted glass layer, eliminate glaring double ring & harsh frost */
+    /* Composer Box: Single seamless frosted glass layer (works in both Dark & Light host themes) */
     [id="antigravity.agentSidePanelInputBox"],
-    body[data-agy-theme].dark .surface-composer {
+    body[data-agy-theme] .surface-composer {
       background: rgba(var(--agy-base-rgb), var(--agy-wp-composer-a, 0.44)) !important;
       background-color: rgba(var(--agy-base-rgb), var(--agy-wp-composer-a, 0.44)) !important;
       backdrop-filter: blur(14px) saturate(126%) !important;
@@ -805,7 +855,7 @@
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(var(--agy-accent-rgb), 0.16) !important;
     }
     [id="antigravity.agentSidePanelInputBox"] > .surface-composer-card,
-    body[data-agy-theme].dark .surface-composer > .surface-composer-card {
+    body[data-agy-theme] .surface-composer > .surface-composer-card {
       background: transparent !important;
       background-color: transparent !important;
       backdrop-filter: none !important;
@@ -1442,12 +1492,13 @@
   applyThemeVars();
 
   // 3. Structural Tagging (Titlebar, Sidecar tab strip, Window controls corner, Active row)
-  const isDarkOpaque = (bg) => {
+  const isNeutralOpaque = (bg) => {
     const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
     if (!m) return false;
     const [, r, g, b, a] = m;
     const alpha = a === undefined ? 1 : parseFloat(a);
-    return alpha > 0.80 && Math.abs(r - g) <= 12 && Math.abs(g - b) <= 12 && Number(r) <= 40;
+    const rn = Number(r);
+    return alpha > 0.80 && Math.abs(rn - Number(g)) <= 12 && Math.abs(Number(g) - Number(b)) <= 12 && (rn <= 45 || rn >= 215);
   };
 
   const tagStructure = () => {
@@ -1526,7 +1577,7 @@
       if (el.hasAttribute('data-agy-wp-titlebar') || el.hasAttribute('data-agy-wp-titlebar-side') || el.hasAttribute('data-agy-wp-winctrl')) return;
       const r = el.getBoundingClientRect();
       if (r.width >= vw * 0.40 && r.height >= vh * 0.50) {
-        if (isDarkOpaque(getComputedStyle(el).backgroundColor)) {
+        if (isNeutralOpaque(getComputedStyle(el).backgroundColor)) {
           el.setAttribute('data-agy-wp-clear', '1');
         }
       }
