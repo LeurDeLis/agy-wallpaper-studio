@@ -441,9 +441,17 @@
         }
         div.onclick = async () => {
           setStatus(`正在切换 ${item.name || item.id}...`);
-          const r = await httpApi('/api/select', 'POST', { id: item.id });
-          renderState(r);
-          setStatus(`已切换为 ${item.name || item.id}`, 'ok');
+          try {
+            const r = await httpApi('/api/select', 'POST', { id: item.id });
+            renderState(r);
+            if (r?.connected === false) {
+              setStatus(`已保存壁纸，但连接聊天窗口失败: ${r.warning || '请点击应用/刷新'}`, 'err');
+            } else {
+              setStatus(`已切换为 ${item.name || item.id}`, 'ok');
+            }
+          } catch (err) {
+            setStatus(`切换失败: ${String(err?.message || err)}`, 'err');
+          }
         };
         grid.appendChild(div);
       }

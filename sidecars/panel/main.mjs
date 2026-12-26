@@ -233,10 +233,8 @@ app.api('/api/update/apply', async (data) => {
 }, 'POST');
 
 // ---------------------------------------------------------------------------
-// 启动 Sidecar HTTP 服务 + 后台 HUD 桥接与保活注入
+// 启动专属回环桥接服务 + Sidecar HTTP 服务 + 后台保活注入
 // ---------------------------------------------------------------------------
-
-await app.run();
 
 let bridge = null;
 let watchTimer = null;
@@ -268,9 +266,19 @@ async function ensureInjected() {
   try {
     const cfg = controller.getConfig();
     if (!cfg.enabled) return;
-    const probeJs = "(() => ({ injected: !!document.getElementById('agy-wp-root'), disabled: localStorage.getItem('agy_wp_disabled_manually') === '1' }))()";
+    const probeJs = "(() => { const r = document.getElementById('agy-wp-root'); const img = r && r.querySelector('.agy-wp-img'); const vid = r && r.querySelector('.agy-wp-video'); return { injected: !!r, disabled: localStorage.getItem('agy_wp_disabled_manually') === '1', imgBg: img ? img.style.backgroundImage : '', vidSrc: vid ? (vid.getAttribute('src') || '') : '' }; })()";
     const { results } = await evaluateAll(probeJs, { awaitPromise: false, timeoutMs: 4500 });
-    const needsInject = results.some((r) => r.ok && r.value && !r.value.injected && !r.value.disabled);
+    const myUrl = controller.bridgeInfo?.url || '';
+    const needsInject = results.some((r) => {
+      if (!r.ok || !r.value || r.value.disabled) return false;
+      if (!r.value.injected) return true;
+      // Self-heal if injected media URL points to a stale/previous bridge port
+      if (myUrl) {
+        const src = String(r.value.vidSrc || r.value.imgBg || '');
+        if (/http:\/\/127\.0\.0\.1:\d+\/api\//.test(src) && !src.includes(myUrl)) return true;
+      }
+      return false;
+    });
     if (needsInject) {
       await controller.applyToAllWindows(cfg, { save: false });
     }
@@ -282,24 +290,11 @@ async function ensureInjected() {
 }
 
 async function startCompanionBridge() {
-  const existing = readJsonFile(bridgeStatePath, null);
-  if (existing && existing.pid !== process.pid && isPidAlive(existing.pid) && existing.url && existing.token) {
-    // Verify existing bridge is still alive before reusing
-    try {
-      const resp = await fetch(`${existing.url}/healthz`, { signal: AbortSignal.timeout(1200) });
-      if (resp.ok) {
-        controller.setBridgeInfo({ url: existing.url, port: existing.port, token: existing.token });
-        return;
-      }
-    } catch {
-      // Stale bridge, start our own
-    }
-  }
+  // Sidecar ALWAYS owns its own loopback media/bridge server (never borrow a dying previous sidecar's port!)
   bridge = createBridgeServer(controller, { port: 0, host: '127.0.0.1' });
   const info = await bridge.start();
   writeBridgeState(info);
   console.error(`[wallpaper-studio] Companion bridge listening at ${info.url}`);
-  void ensureInjected();
   watchTimer = setInterval(() => {
     writeBridgeState(info);
     void ensureInjected();
@@ -311,9 +306,9 @@ async function startCompanionBridge() {
   watchTimer.unref?.();
 }
 
-void startCompanionBridge().catch((err) => {
-  console.error(`[wallpaper-studio] Companion bridge skipped: ${err?.message || err}`);
-});
+await startCompanionBridge();
+await app.run();
+void ensureInjected();
 
 async function shutdown() {
   if (stopping) return;
