@@ -2,8 +2,9 @@
  * @fileoverview 插件配置、壁纸库与持久化目录管理 (`config-store.mjs`)。
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, copyFileSync, unlinkSync, writeFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, copyFileSync, renameSync, unlinkSync, writeFileSync, statSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -77,13 +78,54 @@ export const DEFAULT_CONFIG = {
   updatedAt: 0,
 };
 
+function normalizeScopeKey(dirPath) {
+  const clean = String(dirPath || '').trim();
+  if (!clean) return '';
+  return process.platform === 'win32'
+    ? clean.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase()
+    : clean.replace(/\/+$/, '') || '/';
+}
+
+export function resolveGeminiBaseDir(env = process.env) {
+  return String(env?.ANTIGRAVITY_GEMINI_DIR || '').trim() || join(homedir(), '.gemini');
+}
+
+export function resolveDefaultSidecarDataDir(env = process.env) {
+  return join(resolveGeminiBaseDir(env), 'antigravity', 'sidecar_data', 'wallpaper-studio', 'panel', 'data');
+}
+
+export function resolveSharedLeasePath(env = process.env) {
+  const explicit = String(env?.AGY_WALLPAPER_DATA_DIR || '').trim();
+  if (explicit) return join(explicit, 'bridge-state.json');
+  const scopeKey = normalizeScopeKey(resolveGeminiBaseDir(env)) || 'default';
+  const scopeHash = createHash('sha256').update(scopeKey).digest('hex').slice(0, 12);
+  return join(tmpdir(), `antigravity-wallpaper-studio-lease-${scopeHash}.json`);
+}
+
+export function readSharedSidecarDataDir(env = process.env) {
+  const lease = readJsonFile(resolveSharedLeasePath(env), null);
+  if (!lease || typeof lease !== 'object') return '';
+  const candidate = String(
+    lease.sidecarDataDir || (lease.role === 'sidecar' ? lease.dataDir : '') || ''
+  ).trim();
+  if (!candidate) return '';
+  try {
+    return existsSync(candidate) ? candidate : '';
+  } catch {
+    return '';
+  }
+}
+
 export function resolveDataDir(env = process.env) {
   const explicit = String(env?.AGY_WALLPAPER_DATA_DIR || '').trim();
   if (explicit) return explicit;
-  const pluginEnv = String(env?.AGY_WALLPAPER_PLUGIN_DATA || '').trim();
-  if (pluginEnv && !pluginEnv.includes('${')) return pluginEnv;
-  const geminiBase = String(env?.ANTIGRAVITY_GEMINI_DIR || '').trim() || join(homedir(), '.gemini');
-  return join(geminiBase, 'antigravity', 'sidecar_data', 'wallpaper-studio', 'panel', 'data');
+  const sidecarExecDir = String(env?.ANTIGRAVITY_EXECUTABLE_DATA_DIR || '').trim();
+  if (sidecarExecDir) return sidecarExecDir;
+  const sharedSidecarDir = readSharedSidecarDataDir(env);
+  if (sharedSidecarDir) return sharedSidecarDir;
+  // Always align Sidecar, MCP host, and bridge-daemon on the same Sidecar data directory
+  // so `${PLUGIN_DATA}` (plugin_data/wallpaper-studio) never causes split-brain configs.
+  return resolveDefaultSidecarDataDir(env);
 }
 
 export function ensureDataDirs(dataDir = resolveDataDir()) {
@@ -110,7 +152,61 @@ export function readJsonFile(filePath, fallback = null) {
 
 export function writeJsonFile(filePath, data) {
   mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  const payload = JSON.stringify(data, null, 2);
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    writeFileSync(tmpPath, payload, 'utf8');
+    renameSync(tmpPath, filePath);
+  } catch {
+    try {
+      if (existsSync(tmpPath)) unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
+    writeFileSync(filePath, payload, 'utf8');
+  }
+}
+
+export function readBridgeLease(dataDir = resolveDataDir(), env = process.env) {
+  const localPath = join(dataDir, 'bridge-state.json');
+  const local = readJsonFile(localPath, null);
+  const sharedPath = resolveSharedLeasePath(env);
+  if (resolve(sharedPath) === resolve(localPath)) {
+    return local;
+  }
+  const shared = readJsonFile(sharedPath, null);
+  if (!local) return shared;
+  if (!shared) return local;
+  return Number(shared.updatedAt || 0) > Number(local.updatedAt || 0) ? shared : local;
+}
+
+export function writeBridgeLease(info, dataDir = resolveDataDir(), env = process.env) {
+  const { bridgeStatePath } = ensureDataDirs(dataDir);
+  const sharedPath = resolveSharedLeasePath(env);
+  const existingShared = readJsonFile(sharedPath, null);
+  const sidecarDataDir =
+    info?.role === 'sidecar'
+      ? dataDir
+      : String(existingShared?.sidecarDataDir || '').trim() || undefined;
+  const payload = {
+    ...info,
+    dataDir,
+    ...(sidecarDataDir ? { sidecarDataDir } : {}),
+    updatedAt: Date.now(),
+  };
+  try {
+    writeJsonFile(bridgeStatePath, payload);
+  } catch {
+    // ignore
+  }
+  if (resolve(sharedPath) !== resolve(bridgeStatePath)) {
+    try {
+      writeJsonFile(sharedPath, payload);
+    } catch {
+      // ignore
+    }
+  }
+  return payload;
 }
 
 const ALLOWED_MEDIA_EXTS = new Set([
@@ -130,14 +226,70 @@ export function sanitizeWallpaperId(rawName, fallbackExt = '.jpg') {
   return `${safeStem}${ext}`;
 }
 
-export function loadConfig(dataDir = resolveDataDir()) {
-  const { configPath } = ensureDataDirs(dataDir);
+function migrateFromLegacyPluginData(dataDir, env = process.env) {
+  // Never cross-migrate into an explicitly overridden test/custom data dir
+  if (String(env?.AGY_WALLPAPER_DATA_DIR || '').trim()) return null;
+  const candidates = [];
+  const pluginEnv = String(env?.AGY_WALLPAPER_PLUGIN_DATA || '').trim();
+  if (pluginEnv && !pluginEnv.includes('${')) candidates.push(pluginEnv);
+  candidates.push(join(resolveGeminiBaseDir(env), 'antigravity', 'plugin_data', 'wallpaper-studio'));
+
+  const targetResolved = resolve(dataDir);
+  const seen = new Set();
+  for (const cand of candidates) {
+    const candResolved = resolve(cand);
+    if (candResolved === targetResolved || seen.has(candResolved)) continue;
+    seen.add(candResolved);
+    const legacyCfg = readJsonFile(join(candResolved, 'config.json'), null);
+    if (!legacyCfg || typeof legacyCfg !== 'object') continue;
+    try {
+      const { wallpapersDir, libraryPath } = ensureDataDirs(dataDir);
+      const legacyWallpapersDir = join(candResolved, 'wallpapers');
+      if (existsSync(legacyWallpapersDir)) {
+        for (const fn of readdirSync(legacyWallpapersDir)) {
+          const src = join(legacyWallpapersDir, fn);
+          const dst = join(wallpapersDir, fn);
+          try {
+            if (statSync(src).isFile() && !existsSync(dst)) {
+              copyFileSync(src, dst);
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+      const legacyLib = readJsonFile(join(candResolved, 'library.json'), null);
+      if (legacyLib && typeof legacyLib === 'object') {
+        const curLib = readJsonFile(libraryPath, {}) || {};
+        const mergedLib = { ...legacyLib, ...curLib };
+        writeJsonFile(libraryPath, mergedLib);
+      }
+    } catch {
+      // ignore non-fatal asset migration errors
+    }
+    return legacyCfg;
+  }
+  return null;
+}
+
+function wallpaperExistsInDirs(wallpaperId, wallpapersDir) {
+  const safeBase = basename(String(wallpaperId || '').trim());
+  if (!safeBase) return false;
+  return (
+    existsSync(join(wallpapersDir, safeBase)) ||
+    existsSync(join(BUILTIN_WALLPAPERS_DIR, safeBase))
+  );
+}
+
+export function loadConfig(dataDir = resolveDataDir(), env = process.env) {
+  const { configPath, wallpapersDir } = ensureDataDirs(dataDir);
   const saved = readJsonFile(configPath, null);
   const merged = {
     ...DEFAULT_CONFIG,
     wallpaperSource: { ...DEFAULT_CONFIG.wallpaperSource },
     palette: { ...DEFAULT_CONFIG.palette },
   };
+  let migratedFromLegacyPluginData = false;
   if (saved && typeof saved === 'object') {
     Object.assign(merged, saved);
     merged.wallpaperSource = {
@@ -149,10 +301,30 @@ export function loadConfig(dataDir = resolveDataDir()) {
       ...(saved.palette && typeof saved.palette === 'object' ? saved.palette : {}),
     };
   } else {
-    // Migrate legacy root config.json on first boot if present
-    const legacyCfg = readJsonFile(join(PLUGIN_ROOT, 'config.json'), null);
-    if (legacyCfg && typeof legacyCfg === 'object') {
-      Object.assign(merged, legacyCfg);
+    const legacyPluginCfg = migrateFromLegacyPluginData(dataDir, env);
+    if (legacyPluginCfg) {
+      Object.assign(merged, legacyPluginCfg);
+      merged.wallpaperSource = {
+        ...DEFAULT_CONFIG.wallpaperSource,
+        ...(legacyPluginCfg.wallpaperSource && typeof legacyPluginCfg.wallpaperSource === 'object'
+          ? legacyPluginCfg.wallpaperSource
+          : {}),
+      };
+      merged.palette = {
+        ...DEFAULT_CONFIG.palette,
+        ...(legacyPluginCfg.palette && typeof legacyPluginCfg.palette === 'object' ? legacyPluginCfg.palette : {}),
+      };
+      migratedFromLegacyPluginData = true;
+    } else {
+      // Migrate legacy root config.json ONLY if its referenced wallpaper actually exists
+      const legacyCfg = readJsonFile(join(PLUGIN_ROOT, 'config.json'), null);
+      if (
+        legacyCfg &&
+        typeof legacyCfg === 'object' &&
+        wallpaperExistsInDirs(legacyCfg.wallpaper, wallpapersDir)
+      ) {
+        Object.assign(merged, legacyCfg);
+      }
     }
   }
   if (!PRESET_DEFAULTS[merged.preset]) merged.preset = 'v2';
@@ -172,6 +344,13 @@ export function loadConfig(dataDir = resolveDataDir()) {
   merged.ambientEffect = VALID_AMBIENT_EFFECTS.has(merged.ambientEffect) ? merged.ambientEffect : 'none';
   merged.ambientIntensity = clampNumber(merged.ambientIntensity, 15, 100, 55);
   merged.ambientFps = [24, 30, 60].includes(Number(merged.ambientFps)) ? Number(merged.ambientFps) : 30;
+  if (migratedFromLegacyPluginData) {
+    try {
+      saveConfig(merged, dataDir);
+    } catch {
+      // ignore
+    }
+  }
   return merged;
 }
 

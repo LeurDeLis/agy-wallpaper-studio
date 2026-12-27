@@ -7,10 +7,10 @@
  * 3. 收到父进程 `SHUTDOWN_DISPOSE` 或退出信号时，干净卸载窗口浮层与样式并关闭服务。
  */
 
-import { realpathSync, writeFileSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateAll } from './backend/cdp-client.mjs';
-import { ensureDataDirs, readJsonFile, resolveDataDir } from './backend/config-store.mjs';
+import { ensureDataDirs, readBridgeLease, resolveDataDir, writeBridgeLease } from './backend/config-store.mjs';
 import { WallpaperController } from './backend/controller.mjs';
 import { createBridgeServer } from './backend/bridge-server.mjs';
 
@@ -33,71 +33,113 @@ function isDirectMain(metaUrl) {
   }
 }
 
+function isPidAlive(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
 export async function startDaemon({ port = 0 } = {}) {
   const dataDir = resolveDataDir();
-  const { bridgeStatePath } = ensureDataDirs(dataDir);
+  ensureDataDirs(dataDir);
   const controller = new WallpaperController({ dataDir });
   const explicitPort = Number(process.env.AGY_WALLPAPER_PORT || port || 0);
   const noInject = String(process.env.AGY_WALLPAPER_NO_INJECT || '') === '1';
 
-  // If official Sidecar (main.mjs) is already live, yield injection to avoid duplicate daemons
+  // Yield bridge & injection whenever the official Sidecar (main.mjs) is live
   const isSidecarAlive = async () => {
-    const existing = readJsonFile(bridgeStatePath, null);
+    const existing = readBridgeLease(dataDir);
     if (!existing || existing.role !== 'sidecar' || existing.pid === process.pid || !existing.url) return false;
+    if (!isPidAlive(existing.pid)) return false;
     try {
-      process.kill(Number(existing.pid), 0);
       const r = await fetch(`${existing.url}/healthz`, { signal: AbortSignal.timeout(1000) });
       return r.ok;
     } catch {
       return false;
     }
   };
-  if (await isSidecarAlive()) {
-    console.error('[wallpaper-studio] Sidecar bridge already active; daemon standing by without duplicate bridge.');
-    process.stdin.resume();
-    return new Promise((resolve) => {
-      const done = () => { resolve(null); process.exit(0); };
-      process.stdin.once('end', done);
-      process.stdin.once('close', done);
-      process.once('SIGTERM', done);
-      process.once('SIGINT', done);
-    });
-  }
 
-  const bridge = createBridgeServer(controller, {
-    port: Number.isInteger(explicitPort) && explicitPort >= 1024 && explicitPort <= 65535 ? explicitPort : 0,
-    host: '127.0.0.1',
-  });
-
-  const info = await bridge.start();
-  try {
-    writeFileSync(
-      bridgeStatePath,
-      JSON.stringify({ url: info.url, port: info.port, token: info.token, pid: process.pid, updatedAt: Date.now() }, null, 2),
-      'utf8'
-    );
-  } catch {
-    // ignore state write error
-  }
-  console.error(`[wallpaper-studio] Bridge listening at ${info.url}`);
-
+  let bridge = null;
+  let bridgeInfo = null;
+  let owningBridge = false;
+  let announcedYield = false;
   let shuttingDown = false;
   let sawDispose = false;
   let stdinBuf = '';
   let ticking = false;
 
-  // Initial injection if enabled (non-fatal if desktop isn't ready yet)
-  const ensureInjected = async () => {
-    if (noInject || shuttingDown || ticking) return;
+  const startOwnBridge = async () => {
+    if (owningBridge || shuttingDown) return;
+    bridge = createBridgeServer(controller, {
+      port: Number.isInteger(explicitPort) && explicitPort >= 1024 && explicitPort <= 65535 ? explicitPort : 0,
+      host: '127.0.0.1',
+    });
+    bridgeInfo = await bridge.start();
+    owningBridge = true;
+    announcedYield = false;
+    writeBridgeLease(
+      {
+        role: 'daemon',
+        url: bridgeInfo.url,
+        port: bridgeInfo.port,
+        token: bridgeInfo.token,
+        pid: process.pid,
+      },
+      dataDir
+    );
+    console.error(`[wallpaper-studio] Bridge listening at ${bridgeInfo.url}`);
+  };
+
+  const yieldToSidecar = async () => {
+    if (owningBridge) {
+      owningBridge = false;
+      const srv = bridge;
+      bridge = null;
+      bridgeInfo = null;
+      controller.setBridgeInfo(null);
+      try {
+        await srv?.stop?.();
+      } catch {
+        // ignore
+      }
+      console.error('[wallpaper-studio] Sidecar bridge became active; daemon yielded duplicate bridge.');
+      announcedYield = true;
+    } else if (!announcedYield) {
+      console.error('[wallpaper-studio] Sidecar bridge already active; daemon standing by without duplicate bridge.');
+      announcedYield = true;
+    }
+  };
+
+  const tick = async () => {
+    if (shuttingDown || ticking) return;
     ticking = true;
     try {
-      const cfg = controller.getConfig();
-      if (!cfg.enabled) return;
-      const probeJs = "(() => ({ injected: !!document.getElementById('agy-wp-root'), hasHud: !!document.getElementById('agy-wp-hud'), disabled: localStorage.getItem('agy_wp_disabled_manually') === '1' }))()";
-      const { results } = await evaluateAll(probeJs, { awaitPromise: false, timeoutMs: 5000 });
-      const needsInject = results.some((r) => r.ok && r.value && !r.value.injected && !r.value.disabled);
-      if (needsInject) {
-        await controller.applyToAllWindows(cfg, { save: false });
+      if (await isSidecarAlive()) {
+        await yieldToSidecar();
+        return;
+      }
+      if (!owningBridge) {
+        await startOwnBridge();
+      } else if (bridgeInfo) {
+        // Refresh daemon lease heartbeat only while Sidecar is absent
+        writeBridgeLease(
+          {
+            role: 'daemon',
+            url: bridgeInfo.url,
+            port: bridgeInfo.port,
+            token: bridgeInfo.token,
+            pid: process.pid,
+          },
+          dataDir
+        );
+      }
+      if (!noInject && owningBridge) {
+        await controller.ensureInjected({ timeoutMs: 5000 });
       }
     } catch {
       // Desktop client might be closed or restarting
@@ -106,8 +148,8 @@ export async function startDaemon({ port = 0 } = {}) {
     }
   };
 
-  void ensureInjected();
-  const watchTimer = setInterval(() => void ensureInjected(), WATCH_INTERVAL_MS);
+  await tick();
+  const watchTimer = setInterval(() => void tick(), WATCH_INTERVAL_MS);
   watchTimer.unref?.();
 
   const shutdown = async ({ disposeWindows = false, exitCode = 0 } = {}) => {
@@ -117,11 +159,15 @@ export async function startDaemon({ port = 0 } = {}) {
     const force = setTimeout(() => process.exit(exitCode), 1600);
     force.unref?.();
     try {
-      if (disposeWindows && !noInject) {
+      const sidecarLive = await isSidecarAlive();
+      if (disposeWindows && !noInject && owningBridge && !sidecarLive) {
         const js = "typeof window.__agyWpCleanup === 'function' ? window.__agyWpCleanup(false) : 'not_injected'";
         await evaluateAll(js, { awaitPromise: false, timeoutMs: 2500 }).catch(() => {});
       }
-      await bridge.stop().catch(() => {});
+      if (bridge) {
+        await bridge.stop().catch(() => {});
+        bridge = null;
+      }
     } finally {
       clearTimeout(force);
       process.exit(exitCode);
@@ -146,7 +192,7 @@ export async function startDaemon({ port = 0 } = {}) {
   process.on('SIGINT', () => void shutdown({ disposeWindows: true, exitCode: 0 }));
   process.stdin.resume();
 
-  return { bridge, controller };
+  return { get bridge() { return bridge; }, controller };
 }
 
 if (isDirectMain(import.meta.url)) {

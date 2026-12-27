@@ -12,7 +12,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ensureDataDirs, readJsonFile, resolveDataDir, STUDIO_HTML_PATH } from './backend/config-store.mjs';
+import { readBridgeLease, resolveDataDir, STUDIO_HTML_PATH } from './backend/config-store.mjs';
 import { WallpaperController } from './backend/controller.mjs';
 import { checkForUpdate, performLocalUpdate } from './backend/updater.mjs';
 
@@ -152,8 +152,7 @@ export function getToolsList() {
 }
 
 async function callDaemonOrFallback(dataDir, path, method, body, fallbackFn) {
-  const { bridgeStatePath } = ensureDataDirs(dataDir);
-  const st = readJsonFile(bridgeStatePath, null);
+  const st = readBridgeLease(dataDir);
   if (st?.url && st?.token) {
     try {
       const resp = await fetch(`${st.url}${path}`, {

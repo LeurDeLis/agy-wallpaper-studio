@@ -48,7 +48,7 @@ After cloning:
 1. Confirm `wallpaper-studio` is enabled in **Customizations / Plugins** (restart Antigravity once if the newly cloned directory hasn't appeared yet).
 2. Click **`+` → `Plugins` → `Wallpaper Studio`** in the top-right bar to open the control panel.
 
-> No `npm install` or extra environment variables required. User configuration and wallpaper library files are stored in `${PLUGIN_DATA}` (default `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`), safely separated from the plugin repo.
+> No `npm install` or extra environment variables required. User configuration and wallpaper library files are unified under the Sidecar data directory (default `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`), shared across the Sidecar panel, MCP tools, and background daemon with atomic writes so your wallpaper persists reliably across restarts and plugin updates (legacy `plugin_data/wallpaper-studio/` configs are migrated automatically).
 
 ### Local Development Mount
 
@@ -83,9 +83,10 @@ node scripts/install-plugin.mjs uninstall
    - Three presets: `V1 Gold Margin`, `V2 Amber Float` (default), and `V3 Deep Tea`.
    - Focused controls: `Bubble Opacity` (`5%–95%`), `Wallpaper Blur` (`0–24px` Gaussian blur on background), and `Background Dim` (`0%–60%`).
    - **Optional Readability Boosters** (toggle individually or combine on bright wallpapers):
-     - `Readability Card` (Scheme 1): Adds a dynamic frosted glass card behind AI replies and high-contrast dark pills behind inline code & file links.
+     - `Readability Card` (Scheme 1): Wraps each AI turn in a single unified frosted glass card (no nested sub-boxes) with high-contrast dark pills behind inline code & file links.
      - `Adaptive Highlight Mask` (Scheme 3): Analyzes a live 20×12 luminance grid of the wallpaper and softly darkens only overly bright zones while keeping dark areas untouched (0% mask).
-7. **Strict Plugin Isolation**:
+7. **Dark & Light Mode Compatibility + Strict Plugin Isolation**:
+   - Fully compatible with both Dark and Light Antigravity themes (overrides Tailwind v4 `--color-*` foreground tokens so chat text stays crisp on frosted glass).
    - Wallpaper and translucency tokens are scoped exclusively to the chat view and left sidebar—never polluting global `:root`/`body` tokens—so other plugins (such as Usage Monitor) keep their crisp native opaque panels and popovers.
    - Clean chat header by default (all settings live in the **Wallpaper Studio** sidecar panel).
 8. **Built-in GitHub Update Checker & Local Updater**:
@@ -126,7 +127,7 @@ agy-wallpaper-studio/
 │   ├── sidecar.json                   # Sidecar panel manifest
 │   ├── main.mjs                       # Official SidecarApp entrypoint (with hot-restart on code change)
 │   ├── mcp-entry.mjs                  # MCP Stdio server & tools
-│   ├── bridge-daemon.mjs              # Standalone daemon (yields when Sidecar is active)
+│   ├── bridge-daemon.mjs              # Standalone daemon (shares config/lease & dynamically yields when Sidecar is active)
 │   ├── studio.html                    # Control panel UI (synced to active accent color)
 │   └── backend/                       # Config, PKG/TEX/LZ4/DXT decoder, sources, palette, CDP, updater, loopback bridge
 └── core/
@@ -144,3 +145,13 @@ agy-wallpaper-studio/
   Enter your local HTTP proxy URL (e.g. `http://127.0.0.1:7897`) in section **5. Plugin Settings & GitHub Update** and click Check Update again.
 - **How to restore or uninstall?**  
   Click **Restore** in the panel to immediately revert to the native UI, or disable/uninstall `wallpaper-studio` in **Customizations / Plugins**.
+
+---
+
+## Changelog
+
+- **v1.1.4**: Fixed wallpaper reverting to the first built-in wallpaper after restarting Antigravity—unified Sidecar, MCP, and daemon data directories with a shared cross-process lease, atomic JSON writes, dynamic daemon yielding, and DOM wallpaper ID / stale-port self-healing (with automatic one-time migration from legacy `plugin_data`).
+- **v1.1.3**: Full Light-Mode Antigravity compatibility (overrides Tailwind v4 `--color-*` foreground tokens and ensures crisp light text).
+- **v1.1.2**: Unified the Readability Card into a single frosted glass card per AI turn without nested boxes.
+- **v1.1.1**: Always bind a dedicated companion bridge in the Sidecar to prevent stale ports after restarts.
+- **v1.1.0**: 9 curated built-in wallpapers (live videos + ambient FX), full `scene.pkg`/video/web wallpaper support, dual readability toggles, strict plugin isolation, and built-in GitHub updater.

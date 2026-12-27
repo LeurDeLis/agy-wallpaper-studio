@@ -48,7 +48,7 @@ git clone https://github.com/LeurDeLis/agy-wallpaper-studio ~/.gemini/config/plu
 1. 在 **Customizations / Plugins** 中确认 `wallpaper-studio` 已启用（首次安装如列表未即时刷新，重启一次 Antigravity 桌面客户端）。
 2. 点击右上角 **`+` → `插件` → `Wallpaper Studio`** 打开控制面板即可使用。
 
-> 无需 `npm install`，也无需额外环境变量。所有个人配置与壁纸库均保存在 `${PLUGIN_DATA}`（默认 `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`），更新插件时不会丢失。
+> 无需 `npm install`，也无需额外环境变量。所有个人配置与壁纸库均统一保存在 Sidecar 持久化目录（默认 `~/.gemini/antigravity/sidecar_data/wallpaper-studio/panel/data/`），Sidecar 面板、MCP 工具与后台守护进程共享同一份配置并采用原子写入，重启客户端或更新插件时不会丢失（若旧版曾写入 `plugin_data/wallpaper-studio/` 会自动一次性迁移）。
 
 ### 本地开发挂载
 
@@ -82,10 +82,11 @@ node scripts/install-plugin.mjs uninstall
 6. **精简预设、背景微调与亮区护字开关**：
    - 三套预设：`V1 金镜留白` / `V2 琥珀浮窗`（默认）/ `V3 玄茶玉金`。
    - 核心滑块：`气泡浓度`（5%–95%）、`壁纸模糊`（0–24px 背景高斯模糊）与 `背景压暗`（0%–60% 亮暗调节）。
-   - **亮区文字防遮挡双开关**（壁纸局部过亮时按需开启，支持独立或叠加）：
-     - `护字卡片层`（方案一）：为 AI 回复加上动态毛玻璃卡片底，并为行内代码与文件链接加上高对比深色胶囊底。
+   - **亮区文字防遮挡双开关**（壁纸局部过亮时可按需开启，支持独立或叠加）：
+     - `护字卡片层`（方案一）：为每轮 AI 回复套上单张统一的毛玻璃护字卡片（无嵌套子框），并为行内代码与文件链接加上高对比深色胶囊底。
      - `局部高光压暗`（方案三）：实时分析壁纸 20×12 区域亮度，仅对过亮区域局部平滑补黑，暗部保持 0% 遮罩。
-7. **严格隔离其他插件 & 清爽无遮挡**：
+7. **深浅色模式全兼容 & 严格隔离其他插件**：
+   - 同时适配 Antigravity 深色与浅色主题（覆盖 Tailwind v4 `--color-*` 前景色变量，确保浅色客户端下聊天文字依然清晰可读）。
    - 主题与透明样式仅作用于当前聊天界面与左侧边栏，不覆盖全局 `:root`/`body` 原生变量，确保用量监控等其他插件的页面、弹窗和悬停预览保持原生不透明清晰度。
    - 默认不在聊天区顶部显示悬浮工具条，设置完全集中在右侧 **Wallpaper Studio** 面板。
 8. **GitHub 检查更新与本地化更新**：
@@ -126,7 +127,7 @@ agy-wallpaper-studio/
 │   ├── sidecar.json                   # Sidecar 面板声明
 │   ├── main.mjs                       # 官方 SidecarApp 入口（含后端变更热重启）
 │   ├── mcp-entry.mjs                  # MCP Stdio 入口与工具集
-│   ├── bridge-daemon.mjs              # 独立后台守护进程（Sidecar 存活时自动让位）
+│   ├── bridge-daemon.mjs              # 独立后台守护进程（与 Sidecar 共享配置与租约，Sidecar 存活时动态让权）
 │   ├── studio.html                    # 控制面板 UI（主题色随配置同步）
 │   └── backend/                       # 配置、PKG/TEX/LZ4/DXT 解码、壁纸源、取色、CDP、更新器、回环桥接
 └── core/
@@ -144,3 +145,13 @@ agy-wallpaper-studio/
   在「5. 插件设置与 GitHub 更新」中填入本地 HTTP 代理地址（例如 `http://127.0.0.1:7897`）后再点击检查更新即可。
 - **想恢复原版界面或卸载？**  
   在面板顶部点击「还原原生」即可立即还原；在 **Customizations / Plugins** 中禁用或卸载 `wallpaper-studio` 即可。
+
+---
+
+## 更新日志
+
+- **v1.1.4**：修复设置其他壁纸后重启 Antigravity 回退为默认第一张壁纸的问题——统一 Sidecar / MCP / Daemon 数据目录与跨进程共享租约，加入 JSON 原子写入、守护进程动态让权及 DOM 壁纸 ID / 过期端口自动自愈（兼容旧 `plugin_data` 配置自动迁移）。
+- **v1.1.3**：全面兼容 Antigravity 浅色模式（覆盖 Tailwind v4 `--color-*` 前景色变量与显式浅色文字）。
+- **v1.1.2**：优化「护字卡片层」视觉样式，每轮 AI 回复合并为单张统一毛玻璃卡片，去除嵌套子框。
+- **v1.1.1**：Sidecar 始终绑定独立回环媒体桥接端口，修复重启后端口残留导致的图片/视频加载失败。
+- **v1.1.0**：内置 9 套精选壁纸（含动态视频与氛围微动效）、完整 `scene.pkg`/视频/网页壁纸支持、护字双开关、插件样式隔离与 GitHub 本地化更新器。

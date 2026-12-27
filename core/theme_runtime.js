@@ -1083,6 +1083,8 @@
   const wpRoot = document.createElement('div');
   wpRoot.id = 'agy-wp-root';
   wpRoot.setAttribute('data-agy-wp-node', '1');
+  wpRoot.setAttribute('data-agy-wp-id', state.wallpaperId || '');
+  wpRoot.setAttribute('data-agy-wp-media', state.mediaType || 'image');
   wpRoot.innerHTML = `
     <div class="agy-wp-img"></div>
     <video class="agy-wp-video" autoplay loop muted playsinline preload="auto"></video>
@@ -1211,6 +1213,8 @@
   const setWallpaperVisual = (url, mediaType = 'image') => {
     state.currentWpUrl = url;
     state.mediaType = ['video', 'web'].includes(mediaType) ? mediaType : 'image';
+    wpRoot.setAttribute('data-agy-wp-id', state.wallpaperId || '');
+    wpRoot.setAttribute('data-agy-wp-media', state.mediaType);
 
     if (state.mediaType === 'video' && wpVideoEl) {
       wpImgEl.style.display = 'none';

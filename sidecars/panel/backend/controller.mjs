@@ -314,6 +314,48 @@ export class WallpaperController {
     }
   }
 
+  async ensureInjected({ timeoutMs = 4500 } = {}) {
+    const cfg = this.getConfig();
+    if (!cfg.enabled) return { injected: false, skipped: 'disabled' };
+    const probeJs =
+      "(() => {" +
+      "  const r = document.getElementById('agy-wp-root');" +
+      "  const img = r && r.querySelector('.agy-wp-img');" +
+      "  const vid = r && r.querySelector('.agy-wp-video');" +
+      "  const web = r && r.querySelector('.agy-wp-web');" +
+      "  let savedWpId = '';" +
+      "  try { savedWpId = (JSON.parse(localStorage.getItem('agy_wp_plugin_state_v1') || 'null') || {}).wallpaperId || ''; } catch (e) {}" +
+      "  return {" +
+      "    injected: !!r," +
+      "    disabled: localStorage.getItem('agy_wp_disabled_manually') === '1'," +
+      "    wpId: (r && r.getAttribute('data-agy-wp-id')) || savedWpId," +
+      "    imgBg: img ? img.style.backgroundImage : ''," +
+      "    vidSrc: vid ? (vid.getAttribute('src') || '') : ''," +
+      "    webSrc: web ? (web.getAttribute('src') || '') : ''" +
+      "  };" +
+      "})()";
+    const { results } = await evaluateAll(probeJs, { awaitPromise: false, timeoutMs });
+    const myUrl = this.bridgeInfo?.url || '';
+    const expectedWpId = String(cfg.wallpaper || '');
+    const needsInject = results.some((r) => {
+      if (!r.ok || !r.value || r.value.disabled) return false;
+      if (!r.value.injected) return true;
+      // Self-heal if displayed wallpaper does not match persisted config
+      if (expectedWpId && r.value.wpId && r.value.wpId !== expectedWpId) return true;
+      // Self-heal if any injected media URL points to a stale/previous bridge port
+      if (myUrl) {
+        const srcs = [r.value.vidSrc, r.value.webSrc, r.value.imgBg].map((s) => String(s || ''));
+        if (srcs.some((src) => /http:\/\/127\.0\.0\.1:\d+\/api\//.test(src) && !src.includes(myUrl))) return true;
+      }
+      return false;
+    });
+    if (needsInject) {
+      await this.applyToAllWindows(cfg, { save: false });
+      return { injected: true };
+    }
+    return { injected: false };
+  }
+
   async setWallpaperFromPath(inputPath, { keepCustomAccent = false, monitorLabel = '', sourceTypeOverride = '' } = {}) {
     const resolved = resolveWallpaperInput(inputPath);
     const mediaType = resolved.mediaType || 'image';

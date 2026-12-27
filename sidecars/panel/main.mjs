@@ -7,13 +7,12 @@
  * 3. 同时在后台托管回环 `bridge-server.mjs` 并守护聊天窗口内的 HUD 注入。
  */
 
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
 import { createBridgeServer } from './backend/bridge-server.mjs';
-import { evaluateAll } from './backend/cdp-client.mjs';
-import { ensureDataDirs, readJsonFile, resolveDataDir, STUDIO_HTML_PATH } from './backend/config-store.mjs';
+import { ensureDataDirs, resolveDataDir, STUDIO_HTML_PATH, writeBridgeLease } from './backend/config-store.mjs';
 import { WallpaperController } from './backend/controller.mjs';
 import {
   checkForUpdate,
@@ -48,20 +47,9 @@ const BOOT_SIGNATURE = computeBackendSignature();
 
 const app = new SidecarApp();
 const dataDir = resolveDataDir();
-const { bridgeStatePath } = ensureDataDirs(dataDir);
+ensureDataDirs(dataDir);
 const controller = new WallpaperController({ dataDir });
 const sidecarToken = String(process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN || '');
-
-function isPidAlive(pid) {
-  const n = Number(pid);
-  if (!Number.isInteger(n) || n <= 0) return false;
-  try {
-    process.kill(n, 0);
-    return true;
-  } catch (err) {
-    return err?.code === 'EPERM';
-  }
-}
 
 function getInjectedBootJson() {
   return JSON.stringify({
@@ -242,46 +230,23 @@ let ticking = false;
 let stopping = false;
 
 function writeBridgeState(info) {
-  try {
-    writeFileSync(
-      bridgeStatePath,
-      JSON.stringify({
-        role: 'sidecar',
-        url: info.url,
-        port: info.port,
-        token: info.token,
-        pid: process.pid,
-        updatedAt: Date.now(),
-      }, null, 2),
-      'utf8'
-    );
-  } catch {
-    // ignore
-  }
+  writeBridgeLease(
+    {
+      role: 'sidecar',
+      url: info.url,
+      port: info.port,
+      token: info.token,
+      pid: process.pid,
+    },
+    dataDir
+  );
 }
 
 async function ensureInjected() {
   if (stopping || ticking) return;
   ticking = true;
   try {
-    const cfg = controller.getConfig();
-    if (!cfg.enabled) return;
-    const probeJs = "(() => { const r = document.getElementById('agy-wp-root'); const img = r && r.querySelector('.agy-wp-img'); const vid = r && r.querySelector('.agy-wp-video'); return { injected: !!r, disabled: localStorage.getItem('agy_wp_disabled_manually') === '1', imgBg: img ? img.style.backgroundImage : '', vidSrc: vid ? (vid.getAttribute('src') || '') : '' }; })()";
-    const { results } = await evaluateAll(probeJs, { awaitPromise: false, timeoutMs: 4500 });
-    const myUrl = controller.bridgeInfo?.url || '';
-    const needsInject = results.some((r) => {
-      if (!r.ok || !r.value || r.value.disabled) return false;
-      if (!r.value.injected) return true;
-      // Self-heal if injected media URL points to a stale/previous bridge port
-      if (myUrl) {
-        const src = String(r.value.vidSrc || r.value.imgBg || '');
-        if (/http:\/\/127\.0\.0\.1:\d+\/api\//.test(src) && !src.includes(myUrl)) return true;
-      }
-      return false;
-    });
-    if (needsInject) {
-      await controller.applyToAllWindows(cfg, { save: false });
-    }
+    await controller.ensureInjected({ timeoutMs: 4500 });
   } catch {
     // Desktop window may not be ready yet
   } finally {
